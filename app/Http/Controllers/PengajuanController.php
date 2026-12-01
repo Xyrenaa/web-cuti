@@ -205,11 +205,9 @@ protected function cekAturanPengajuan(Request $request, ?PengajuanCuti $lama = n
         return ['Tanggal tidak valid. Rentang yang dipilih seluruhnya jatuh pada akhir pekan atau hari libur nasional.', 0];
     }
 
-    $batasBulan       = ['Cuti Alasan Penting' => 1, 'Cuti Melahirkan' => 3, 'Cuti Besar' => 3];
-    $namaJenisDipilih = $jenisCutiDipilih->nama_cuti ?? '';
-    if (isset($batasBulan[$namaJenisDipilih])
-        && $tanggal_selesai->gt($tanggal_mulai->copy()->addMonths($batasBulan[$namaJenisDipilih]))) {
-        return [$namaJenisDipilih . ' paling lama ' . $batasBulan[$namaJenisDipilih] . ' bulan.', 0];
+   if ($jenisCutiDipilih?->maks_bulan
+    && $tanggal_selesai->gt($tanggal_mulai->copy()->addMonths($jenisCutiDipilih->maks_bulan))) {
+    return [$jenisCutiDipilih->nama_cuti . ' paling lama ' . $jenisCutiDipilih->maks_bulan . ' bulan.', 0];
     }
 
     $adaBentrok = PengajuanCuti::where('user_id', $user->id)
@@ -709,7 +707,7 @@ public function kirimRevisi(Request $request, $id)
         // 2. FILTER HIERARKI JABATAN
         if ($user->hasRole('Admin Kepegawaian')) {
             // Biarkan kosong. Admin di halaman ini berhak melihat semua riwayat.
-        } elseif ($user->level_jabatan == 'Kepala Seksi/Sub-Bagian') {
+        } elseif ($user->hasAnyRole(['Kepala Seksi', 'Kepala Sub-Bagian'])) { 
             if ($user->bagianBidang && $user->bagianBidang->is_tu) {
                 $query->where('approval_step', 4);
             } else {
@@ -717,7 +715,7 @@ public function kirimRevisi(Request $request, $id)
                     $q->where('sub_bagian_seksi_id', $user->sub_bagian_seksi_id);
                 });
             }
-        } elseif ($user->level_jabatan == 'Kepala Bagian/Bidang') {
+        } elseif ($user->hasAnyRole(['Kepala Bidang', 'Kepala TU'])) {      
             if ($user->bagianBidang && $user->bagianBidang->is_tu) {
                 $query->where('approval_step', 5);
             } else {
@@ -725,7 +723,7 @@ public function kirimRevisi(Request $request, $id)
                     $q->where('bagian_bidang_id', $user->bagian_bidang_id);
                 });
             }
-        } elseif ($user->level_jabatan == 'Kepala Kantor') {
+        } elseif ($user->hasAnyRole(['Kepala Kantor'])) {
             $query->where('approval_step', 6);
         }
 
@@ -1018,9 +1016,29 @@ public function kirimRevisi(Request $request, $id)
         }
         // target === 'semua' -> tidak difilter, kena seluruh pegawai
 
-        $jumlahDiubah = $query->update([
-            'jatah_cuti' => $request->jumlah_hari, 'saldo_tahun_lalu' => 0, 'koreksi_terpakai' => 0,
-        ]);
+        $jumlahDiubah = 0;
+\Illuminate\Support\Facades\DB::transaction(function () use ($query, $request, &$jumlahDiubah) {
+    $baru = ['jatah_cuti' => (int) $request->jumlah_hari, 'saldo_tahun_lalu' => 0, 'koreksi_terpakai' => 0];
+
+    $baris = (clone $query)->get(['id', 'jatah_cuti', 'saldo_tahun_lalu', 'koreksi_terpakai'])
+        ->map(fn ($u) => [
+            'user_id'        => $u->id,
+            'tahun'          => now()->year,
+            'aksi'           => 'jatah_massal',
+            'nilai_lama'     => json_encode($u->only(['jatah_cuti', 'saldo_tahun_lalu', 'koreksi_terpakai'])),
+            'nilai_baru'     => json_encode($baru),
+            'alasan'         => "Jatah massal ({$request->target}) menjadi {$request->jumlah_hari} hari",
+            'dilakukan_oleh' => auth()->id(),
+            'created_at'     => now(),
+            'updated_at'     => now(),
+        ])->all();
+
+    foreach (array_chunk($baris, 200) as $potong) {
+        \App\Models\SaldoCutiRiwayat::insert($potong);   // insert() = query builder, jadi json di-encode manual
+    }
+
+    $jumlahDiubah = $query->update($baru);
+});
 
         return redirect()->route('admin.rekap.index')
             ->with('success', "Jatah cuti berhasil diubah menjadi {$request->jumlah_hari} hari untuk {$jumlahDiubah} pegawai.");
@@ -1044,7 +1062,7 @@ public function kirimRevisi(Request $request, $id)
         private function constraintPengajuanRekap($tahun, $bulan, $jenisCutiId)
     {
         return function ($q) use ($tahun, $bulan, $jenisCutiId) {
-            $q->where('approval_step', 8)->whereYear('tanggal_mulai', $tahun);
+            $q->where('approval_step', 8)->whereBetween('tanggal_mulai', ["$tahun-01-01", "$tahun-12-31"]);
             if ($bulan) {
                 $q->whereMonth('tanggal_mulai', $bulan);
             }
@@ -1099,8 +1117,8 @@ public function kirimRevisi(Request $request, $id)
         }], 'created_at');
         $query->withExists(['pengajuanCutis as punya_cuti_besar' => function ($q) use ($tahun) {
             $q->where('approval_step', 8)
-              ->whereYear('tanggal_mulai', $tahun)
-              ->whereHas('jenisCuti', fn ($j) => $j->where('nama_cuti', 'Cuti Besar'));
+             ->whereBetween('tanggal_mulai', ["$tahun-01-01", "$tahun-12-31"])
+              ->whereHas('jenisCuti', fn ($j) => $j->where('hanguskan_jatah_berjalan', true));
         }]);
 
         $sortBy  = $request->input('sort_by', 'nama');
@@ -1127,7 +1145,7 @@ public function kirimRevisi(Request $request, $id)
         }
         $query->orderBy('id', 'asc');
 
-        $rekaps = $query->paginate(10)->onEachSide(1)->through(function ($user) {
+        $rekaps = $query->paginate(10)->onEachSide(1)->through(function ($user) use ($tahun){
             $saldo = \App\Models\User::saldoDari(
                 $user,
                 (int) ($user->metrik_terpakai_tahun ?? 0),
@@ -1165,21 +1183,21 @@ public function kirimRevisi(Request $request, $id)
 
         // Rata-rata sisa: 1 query (sebelumnya 1 query per pegawai)
         $terpakaiTahun = \App\Models\PengajuanCuti::where('approval_step', 8)
-            ->whereYear('tanggal_mulai', $tahun)
+            ->whereBetween('tanggal_mulai', ["$tahun-01-01", "$tahun-12-31"])
             ->whereHas('jenisCuti', fn ($q) => $q->where('mengurangi_kuota', true))
             ->selectRaw('user_id, SUM(durasi_hari) as total')
             ->groupBy('user_id')
             ->pluck('total', 'user_id');
 
         $idCutiBesar = \App\Models\PengajuanCuti::where('approval_step', 8)
-            ->whereYear('tanggal_mulai', $tahun)
-            ->whereHas('jenisCuti', fn ($q) => $q->where('nama_cuti', 'Cuti Besar'))
+            ->whereBetween('tanggal_mulai', ["$tahun-01-01", "$tahun-12-31"])
+            ->whereHas('jenisCuti', fn ($q) => $q->where('hanguskan_jatah_berjalan', true))
             ->pluck('user_id')->flip();
 
         $rataSisa = round(
             \App\Models\User::bukanSuperadmin()->get(['id', 'jatah_cuti', 'saldo_tahun_lalu', 'koreksi_terpakai'])
                 ->map(fn ($u) => \App\Models\User::saldoDari(
-                    $u, (int) ($terpakaiTahun[$u->id] ?? 0), $idCutiBesar->has($u->id)
+                    $u, (int) ($terpakaiTahun[$u->id] ?? 0), $idCutiBesar->has($u->id), $tahun
                 )['total_sisa'])
                 ->avg() ?? 0,
             1
@@ -1199,12 +1217,11 @@ public function kirimRevisi(Request $request, $id)
 
         $tercatat = (int) \App\Models\PengajuanCuti::where('user_id', $user->id)
             ->where('approval_step', 8)
-            ->whereYear('tanggal_mulai', $tahun)
+            ->whereBetween('tanggal_mulai', ["$tahun-01-01", "$tahun-12-31"])
             ->whereHas('jenisCuti', fn ($q) => $q->where('mengurangi_kuota', true))
             ->sum('durasi_hari');
 
-        $saldo = \App\Models\User::saldoDari($user, $tercatat, $user->punyaCutiBesar($tahun));
-
+        $saldo = \App\Models\User::saldoDari($user, $tercatat, $user->punyaCutiBesar($tahun), $tahun);
         $pegawai = (object) [
             'id'     => $user->id,
             'nama'   => $user->name,
@@ -1214,7 +1231,7 @@ public function kirimRevisi(Request $request, $id)
 
         $riwayats = \App\Models\PengajuanCuti::with('jenisCuti')
             ->where('user_id', $user->id)
-            ->whereYear('tanggal_mulai', $tahun)
+            ->whereBetween('tanggal_mulai', ["$tahun-01-01", "$tahun-12-31"])
             ->orderByDesc('tanggal_mulai')
             ->get();
 
@@ -1273,16 +1290,22 @@ public function kirimRevisi(Request $request, $id)
 
         $user->jatah_cuti       = $data['jatah_cuti'];
         $user->saldo_tahun_lalu = $data['saldo_tahun_lalu'];
-        $user->koreksi_terpakai = $data['koreksi_terpakai'];
-        $user->save();
+       \Illuminate\Support\Facades\DB::transaction(function () use ($user, $data, $lama) {
+    $user->jatah_cuti       = $data['jatah_cuti'];
+    $user->saldo_tahun_lalu = $data['saldo_tahun_lalu'];
+    $user->koreksi_terpakai = $data['koreksi_terpakai'];
+    $user->save();
 
-        \Illuminate\Support\Facades\Log::info('[Koreksi kuota]', [
-            'oleh'    => auth()->user()->name,
-            'pegawai' => $user->name,
-            'lama'    => $lama,
-            'baru'    => collect($data)->only(['jatah_cuti', 'saldo_tahun_lalu', 'koreksi_terpakai'])->all(),
-            'alasan'  => $data['alasan'],
-        ]);
+    \App\Models\SaldoCutiRiwayat::create([
+        'user_id'        => $user->id,
+        'tahun'          => now()->year,
+        'aksi'           => 'koreksi_individu',
+        'nilai_lama'     => $lama,
+        'nilai_baru'     => collect($data)->only(['jatah_cuti', 'saldo_tahun_lalu', 'koreksi_terpakai'])->all(),
+        'alasan'         => $data['alasan'],
+        'dilakukan_oleh' => auth()->id(),
+    ]);
+});
 
         return redirect()->route('admin.rekap.show', $id)
             ->with('success', "Kuota cuti {$user->name} berhasil dikoreksi.");
@@ -1299,7 +1322,7 @@ public function kirimRevisi(Request $request, $id)
             ->withExists(['pengajuanCutis as punya_cuti_besar' => function ($q) use ($tahunDitutup) {
                 $q->where('approval_step', 8)
                   ->whereYear('tanggal_mulai', $tahunDitutup)
-                  ->whereHas('jenisCuti', fn ($j) => $j->where('nama_cuti', 'Cuti Besar'));
+                  ->whereHas('jenisCuti', fn ($j) => $j->where('hanguskan_jatah_berjalan', true));
             }])
             ->orderBy('name')
             ->get()
@@ -1355,26 +1378,43 @@ public function kirimRevisi(Request $request, $id)
         }
 
         $hasil = $this->hitungRolloverTahun($tahunDitutup);
+\Illuminate\Support\Facades\DB::transaction(function () use ($hasil, $tahunDitutup) {
+    $log = \App\Models\TutupTahunLog::create([
+        'tahun_ditutup'  => $tahunDitutup,
+        'jumlah_pegawai' => $hasil->count(),
+        'aturan'         => \App\Services\AturanCuti::semua(),
+        'dilakukan_oleh' => auth()->id(),
+    ]);
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($hasil, $tahunDitutup) {
-            foreach ($hasil as $baris) {
-                \App\Models\User::whereKey($baris->id)->update([
-                    'jatah_cuti'       => $baris->jatah_baru,
-                    'saldo_tahun_lalu' => $baris->sisa_dibawa,
-                    'koreksi_terpakai' => 0, // tahun baru mulai dari nol
-                ]);
-            }
+    // nilai SEBELUM ditimpa, diambil sekali jalan
+    $sebelum = \App\Models\User::whereIn('id', $hasil->pluck('id'))
+        ->get(['id', 'jatah_cuti', 'saldo_tahun_lalu', 'koreksi_terpakai'])
+        ->keyBy('id');
 
-            \App\Models\TutupTahunLog::create([
-                'tahun_ditutup'  => $tahunDitutup,
-                'jumlah_pegawai' => $hasil->count(),
-                'aturan'         => \App\Services\AturanCuti::semua(), // salinan aturan yang dipakai
-                'dilakukan_oleh' => auth()->id(),
-            ]);
-        });
+    foreach ($hasil as $baris) {
+        $u = $sebelum[$baris->id];
 
-        return redirect()->route('admin.rekap.index')
-            ->with('success', "Tutup Tahun {$tahunDitutup} berhasil. Jatah cuti {$hasil->count()} pegawai sudah diperbarui untuk tahun " . ($tahunDitutup + 1) . ".");
+        \App\Models\SaldoCutiTahunan::create([
+            'user_id'              => $baris->id,
+            'tahun'                => $tahunDitutup,
+            'jatah_total'          => (int) ($u->jatah_cuti ?? \App\Services\AturanCuti::jatahDasar()),
+            'saldo_dibawa'         => (int) $u->saldo_tahun_lalu,
+            'koreksi_terpakai'     => (int) $u->koreksi_terpakai,
+            'terpakai'             => (int) $baris->terpakai,
+            'sisa_dibawa_ke_depan' => (int) $baris->sisa_dibawa,
+            'tutup_tahun_log_id'   => $log->id,
+        ]);
+
+        \App\Models\User::whereKey($baris->id)->update([
+            'jatah_cuti'       => $baris->jatah_baru,
+            'saldo_tahun_lalu' => $baris->sisa_dibawa,
+            'koreksi_terpakai' => 0, // tahun baru mulai dari nol
+        ]);
+    }
+});
+
+\App\Models\User::lupakanSnapshot();
+        
     }
     public function dashboardAdmin()
     {

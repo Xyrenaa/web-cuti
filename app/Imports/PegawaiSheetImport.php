@@ -84,7 +84,6 @@ class PegawaiSheetImport implements ToModel, WithHeadingRow, WithBatchInserts, W
             'jenis_kelamin'       => $row['jenis_kelamin'] ?? null,
             'bagian_bidang_id'    => $bagianId,
             'sub_bagian_seksi_id' => $subBagianId,
-            'level_jabatan'       => 'Pegawai',
             'jatah_cuti'          => \App\Services\AturanCuti::jatahDasar(),
             'status_kepegawaian'  => $status,
             // Email sementara + password awal yang sama untuk semua pegawai:

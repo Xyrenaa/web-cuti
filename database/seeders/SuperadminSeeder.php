@@ -25,7 +25,6 @@ class SuperadminSeeder extends Seeder
                 'name'          => 'Super Admin',
                 'nip'           => '123987654',
                 'password'      => Hash::make('superadmin123'), // GANTI setelah login pertama
-                'level_jabatan' => 'Pegawai',
                 'jatah_cuti'    => 0,
             ]
         );

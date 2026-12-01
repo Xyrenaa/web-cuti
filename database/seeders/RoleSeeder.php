@@ -88,21 +88,19 @@ class RoleSeeder extends Seeder
             'nip' => '196908311991031001', // Spasi dihilangkan agar mudah untuk login
             'email' => 'kakan@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Kantor',
             'bagian_bidang_id' => null,
             'sub_bagian_seksi_id' => null,
             'jatah_cuti' => 12,
         ], 'Kepala Kantor');
 
         // --- AKUN PLT (PELAKSANA TUGAS) KEPALA KANTOR ---
-        // Akun tersendiri dengan role & level_jabatan yang sama persis seperti Kepala Kantor,
+        // Akun tersendiri dengan role &  yang sama persis seperti Kepala Kantor,
         // sehingga otomatis menerima notifikasi dan bisa menyetujui pengajuan di step 6.
         $plt = $this->akunKepala([
             'name' => 'PLT Pengganti Kepala Kantor',
             'nip' => '123456789', // Spasi dihilangkan agar mudah untuk login
             'email' => 'akunplt@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Kantor',
             'bagian_bidang_id' => null,
             'sub_bagian_seksi_id' => null,
             'jatah_cuti' => 12,
@@ -114,7 +112,6 @@ class RoleSeeder extends Seeder
             'nip' => '198002202000121003',
             'email' => 'kabag.tu@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Bagian/Bidang',
             'bagian_bidang_id' => $tu->id,
             'sub_bagian_seksi_id' => null,
         ], 'Kepala TU');
@@ -125,7 +122,6 @@ class RoleSeeder extends Seeder
             'nip' => '197710151999031002',
             'email' => 'kasub.keuangan@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Seksi/Sub-Bagian',
             'bagian_bidang_id' => $tu->id,
             'sub_bagian_seksi_id' => $subKeuangan->id,
         ], 'Kepala Sub-Bagian');
@@ -135,7 +131,6 @@ class RoleSeeder extends Seeder
             'nip' => '198306132006042001',
             'email' => 'kasub.kepegawaian@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Seksi/Sub-Bagian',
             'bagian_bidang_id' => $tu->id,
             'sub_bagian_seksi_id' => $subKepegawaian->id,
         ], 'Kepala Sub-Bagian');
@@ -146,7 +141,6 @@ class RoleSeeder extends Seeder
             'nip' => '198007302006041001',
             'email' => 'kabid.pelayanan@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Bagian/Bidang',
             'bagian_bidang_id' => $bidangPelayanan->id,
             'sub_bagian_seksi_id' => null,
         ], 'Kepala Bidang');
@@ -156,7 +150,6 @@ class RoleSeeder extends Seeder
             'nip' => '197011151993031001',
             'email' => 'kabid.keamanan@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Bagian/Bidang',
             'bagian_bidang_id' => $bidangKeamanan->id,
             'sub_bagian_seksi_id' => null,
         ], 'Kepala Bidang');
@@ -167,7 +160,6 @@ class RoleSeeder extends Seeder
             'nip' => '198405222007121003',
             'email' => 'kasi.fasilitas@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Seksi/Sub-Bagian',
             'bagian_bidang_id' => $bidangPelayanan->id,
             'sub_bagian_seksi_id' => $seksiFasilitas->id,
         ], 'Kepala Seksi');
@@ -177,7 +169,6 @@ class RoleSeeder extends Seeder
             'nip' => '197912052002121001',
             'email' => 'kasi.pengoperasian@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Seksi/Sub-Bagian',
             'bagian_bidang_id' => $bidangPelayanan->id,
             'sub_bagian_seksi_id' => $seksiPengoperasian->id,
         ], 'Kepala Seksi');
@@ -187,7 +178,6 @@ class RoleSeeder extends Seeder
             'nip' => '197910202002121002',
             'email' => 'kasi.keamanan@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Seksi/Sub-Bagian',
             'bagian_bidang_id' => $bidangKeamanan->id,
             'sub_bagian_seksi_id' => $seksiKeamanan->id,
         ], 'Kepala Seksi');
@@ -197,7 +187,6 @@ class RoleSeeder extends Seeder
             'nip' => '197111031990091001',
             'email' => 'kasi.angkutan@otban3.com',
             'password' => $defaultPassword,
-            'level_jabatan' => 'Kepala Seksi/Sub-Bagian',
             'bagian_bidang_id' => $bidangKeamanan->id,
             'sub_bagian_seksi_id' => $seksiAngkutan->id,
         ], 'Kepala Seksi');
@@ -212,7 +201,6 @@ class RoleSeeder extends Seeder
                 'name' => 'Yuni Admin',
                 'nip' => '199004042015012004',
                 'password' => Hash::make('admin123'),
-                'level_jabatan' => 'Pegawai',
                 'bagian_bidang_id' => $tu->id,
                 'sub_bagian_seksi_id' => $subKepegawaian->id,
                 'jatah_cuti' => 12,
@@ -227,7 +215,6 @@ class RoleSeeder extends Seeder
                 'name' => 'Muhammad Farros Nidji',
                 'nip' => '199505052020011005',
                 'password' => Hash::make('pegawai123'),
-                'level_jabatan' => 'Pegawai',
                 'bagian_bidang_id' => $bidangPelayanan->id,
                 'sub_bagian_seksi_id' => $seksiFasilitas->id,
                 'jatah_cuti' => 12,

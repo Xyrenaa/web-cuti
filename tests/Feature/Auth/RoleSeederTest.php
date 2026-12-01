@@ -46,7 +46,6 @@ test('akun PLT punya role Kepala Kantor dan wajib ganti kredensial di login pert
 
     expect($plt)->not->toBeNull()
         ->and($plt->hasRole('Kepala Kantor'))->toBeTrue()
-        ->and($plt->level_jabatan)->toBe('Kepala Kantor')
         ->and($plt->wajib_ganti_kredensial)->toBeTrue()
         ->and(User::role('Kepala Kantor')->count())->toBe(2);
 });
@@ -67,7 +66,6 @@ test('akun PLT bisa menyetujui pengajuan di meja Kepala Kantor (step 6) dan sesu
         'tanggal_selesai' => now()->addDays(11)->toDateString(),
         'durasi_hari' => 2,
         'alasan' => 'Keperluan keluarga',
-        'status_pengajuan' => 'Menunggu Kepala Kantor',
         'approval_step' => 6,
     ]);
 

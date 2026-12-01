@@ -86,7 +86,7 @@ class DataCutiSheetImport implements ToModel, WithHeadingRow, WithBatchInserts, 
             // LAMA berisi "-" untuk Cuti Besar => 0 (sama seperti perilaku lama)
             'durasi_hari'      => is_numeric($row['lama'] ?? null) ? (int) $row['lama'] : 0,
             'alasan'           => 'Migrasi rekap manual historis',
-            'status_pengajuan' => $isCancel ? 'Dibatalkan' : 'Disetujui',
+            'sumber'           => 'migrasi',
             'approval_step'    => $isCancel ? 10 : 8,
         ]);
         $pengajuan->created_at = $tanggalPengajuan;
