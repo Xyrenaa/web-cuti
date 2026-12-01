@@ -2,37 +2,49 @@
 
 namespace App\Exports;
 
-use App\Models\User;
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\{FromCollection, WithHeadings, WithMapping, WithCustomStartCell,
+    WithStyles, WithColumnWidths, WithTitle, WithEvents, WithCustomValueBinder};
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\{Cell, DataType, DefaultValueBinder};
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
+class RekapCutiExport extends DefaultValueBinder implements FromCollection, WithHeadings, WithMapping,
+    WithCustomStartCell, WithStyles, WithColumnWidths, WithTitle, WithEvents, WithCustomValueBinder
 {
-    protected ?string $search;
-    protected ?int $divisiId;
-    protected ?int $subBagianId;
-    protected ?int $jenisCutiId;
-    protected int $tahun;
-    protected ?int $bulan;
-    protected int $no = 0;
+    // ... properti & constructor yang sudah ada, ditambah:
+    protected int $jumlahBaris = 0;
+    protected const KOLOM_AKHIR = 'M';
+    protected const BARIS_HEADER = 6;
 
-    public function __construct(
-        ?string $search = null,
-        ?int $divisiId = null,
-        ?int $subBagianId = null,
-        ?int $jenisCutiId = null,
-        ?int $tahun = null,
-        ?int $bulan = null
-    ) {
-        $this->search = $search;
-        $this->divisiId = $divisiId;
-        $this->subBagianId = $subBagianId;
-        $this->jenisCutiId = $jenisCutiId;
-        $this->tahun = $tahun ?? (int) date('Y');
-        $this->bulan = $bulan;
+    // NIP 18 digit HARUS string. Kalau tidak, Excel menampilkan 1.97E+17 dan digit terakhir hilang.
+    public function bindValue(Cell $cell, $value): bool
+    {
+        if (in_array($cell->getColumn(), ['B', 'C', 'D'], true) && $cell->getRow() > self::BARIS_HEADER) {
+            $cell->setValueExplicit((string) $value, DataType::TYPE_STRING);   // juga menetralkan injeksi rumus (=, +, @)
+            return true;
+        }
+        return parent::bindValue($cell, $value);
     }
 
+    public function startCell(): string { return 'A' . self::BARIS_HEADER; }
+    public function title(): string { return 'Rekap Cuti ' . $this->tahun; }
+
+    public function columnWidths(): array
+    {
+        return ['A'=>6,'B'=>34,'C'=>22,'D'=>38,'E'=>13,'F'=>13,'G'=>13,'H'=>13,'I'=>13,'J'=>13,'K'=>12,'L'=>13,'M'=>12];
+    }
+
+    public function styles(Worksheet $sheet)
+    {
+        $sheet->getStyle('A6:M6')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '1E40AF']],   // samakan dengan warna header tabel di web
+            'alignment' => ['horizontal' => 'center', 'vertical' => 'center', 'wrapText' => true],
+        ]);
+        $sheet->getRowDimension(6)->setRowHeight(40);
+        return [];
+    }
+    
     // Definisi yang sama dengan halaman Rekap: disetujui + berdasarkan TANGGAL MULAI
     protected function constraintPengajuan()
     {
@@ -81,7 +93,9 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
               ->whereHas('jenisCuti', fn ($j) => $j->where('hanguskan_jatah_berjalan', true));
         }]);
 
-        return $query->orderBy('name')->get();
+        $hasil = $query->orderBy('name')->get();
+        $this->jumlahBaris = $hasil->count();
+        return $hasil;
     }
 
     public function headings(): array
@@ -96,7 +110,7 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
 
     public function map($user): array
     {
-        $s = User::saldoDari($user, (int) ($user->terpakai_tahun ?? 0), (bool) $user->punya_cuti_besar);
+        $s = User::saldoDari($user, (int) ($user->terpakai_tahun ?? 0), (bool) $user->punya_cuti_besar, $this->tahun);
 
         return [
             ++$this->no,
@@ -107,5 +121,30 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
             $s['jatah_berjalan'], $s['dipakai_berjalan'], $s['sisa_berjalan'],
             (int) $user->jumlah_ajuan, $s['terpakai'], $s['total_sisa'],
         ];
+    }
+
+    public function registerEvents(): array
+    {
+        return [AfterSheet::class => function (AfterSheet $e) {
+            $s = $e->sheet->getDelegate();
+            $akhir = max(7, 6 + $this->jumlahBaris);
+
+            $periode = 'Tahun ' . $this->tahun . ($this->bulan ? ', bulan ' . $this->bulan : '');
+            $s->mergeCells('A1:M1'); $s->setCellValue('A1', 'REKAP CUTI PEGAWAI - PELITA');
+            $s->mergeCells('A2:M2'); $s->setCellValue('A2', 'Periode: ' . $periode);
+            $s->mergeCells('A3:M3'); $s->setCellValue('A3', 'Tanggal export: ' . now()->translatedFormat('d F Y, H:i') . ' WIB');
+            $s->mergeCells('A4:M4'); $s->setCellValue('A4', 'Diekspor oleh: ' . (auth()->user()->name ?? '-'));
+            $s->getStyle('A1')->applyFromArray(['font' => ['bold' => true, 'size' => 14]]);
+
+            $s->getStyle("A6:M{$akhir}")->getBorders()->getAllBorders()->setBorderStyle('thin');
+            $s->getStyle("E7:M{$akhir}")->getAlignment()->setHorizontal('center');
+            $s->getStyle("A7:A{$akhir}")->getAlignment()->setHorizontal('center');
+            $s->freezePane('A7');
+            $s->setAutoFilter("A6:M{$akhir}");
+
+            $s->getPageSetup()->setOrientation('landscape');
+            $s->getPageSetup()->setFitToWidth(1)->setFitToHeight(0);
+            $s->getSheetProperties()->getPageSetupProperties()->setFitToPage(true);
+        }];
     }
 }

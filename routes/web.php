@@ -12,6 +12,7 @@ use App\Http\Controllers\DashboardKepalaController;
 use App\Http\Controllers\MigrasiDataController;
 use App\Http\Controllers\SuperadminPlhController;
 use App\Http\Controllers\SuperadminAturanCutiController;
+use App\Http\Controllers\SuperadminPengajuanController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -136,7 +137,15 @@ Route::middleware(['auth', 'verified', 'role:Superadmin'])->prefix('superadmin')
     // Aturan cuti (jatah dasar & batas sisa dibawa)
     Route::get('/aturan-cuti', [SuperadminAturanCutiController::class, 'index'])->name('aturan-cuti.index');
     Route::put('/aturan-cuti', [SuperadminAturanCutiController::class, 'update'])->name('aturan-cuti.update');
+    // Pencatatan pengajuan cuti: lihat & override
+    Route::get('/pengajuan', [SuperadminPengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::get('/pengajuan/{id}', [SuperadminPengajuanController::class, 'show'])->whereNumber('id')->name('pengajuan.show');
+    Route::post('/pengajuan/{id}/override', [SuperadminPengajuanController::class, 'override'])->whereNumber('id')->name('pengajuan.override');
 });
+
+Route::middleware(['auth', 'verified', 'role:Superadmin|Admin Kepegawaian', 'throttle:5,1'])
+    ->post('/data-pribadi/{id}/telepon', [\App\Http\Controllers\DataPribadiController::class, 'telepon'])
+    ->whereNumber('id')->name('data-pribadi.telepon');
 
 // ==========================================
 // ROUTE KEPALA (Prefix: /kepala, Name: kepala.)

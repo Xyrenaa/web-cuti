@@ -57,6 +57,7 @@ class LoginRequest extends FormRequest
         return [
             'nip.required' => 'NIP wajib diisi.',
             'captcha.required' => 'Isi angka yang tampil pada gambar.',
+            'telepon' => 'Nomor telepon tidak valid. Contoh: 081234567890',
         ];
     }
 

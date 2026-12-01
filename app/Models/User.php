@@ -271,6 +271,7 @@ public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBe
         'email',
         'password',
         'nip',
+        'telepon',
         'jenis_kelamin',
         'bagian_bidang_id',
         'sub_bagian_seksi_id',

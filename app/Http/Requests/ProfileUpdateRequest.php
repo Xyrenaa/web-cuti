@@ -25,7 +25,14 @@ class ProfileUpdateRequest extends FormRequest
                 'email',
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
+                'telepon' => ['nullable', 'regex:/^(\+62|62|0)8[0-9]{8,12}$/'],
             ],
         ];
+    }
+    protected function prepareForValidation(): void
+    {
+        if ($this->filled('telepon')) {
+        $this->merge(['telepon' => preg_replace('/[\s\-().]/', '', (string) $this->telepon)]);
+        }
     }
 }
