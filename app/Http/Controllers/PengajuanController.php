@@ -1326,8 +1326,8 @@ public function kirimRevisi(Request $request, $id)
             }])
             ->orderBy('name')
             ->get()
-            ->map(function ($user) {
-                $s          = \App\Models\User::saldoDari($user, (int) ($user->terpakai_tahun_ini ?? 0), (bool) $user->punya_cuti_besar);
+            ->map(function ($user) use ($tahunDitutup) {
+                $s = \App\Models\User::saldoDari($user, (int) ($user->terpakai_tahun_ini ?? 0), (bool) $user->punya_cuti_besar, $tahunDitutup);
                 $sisaMentah = max(0, $s['total_sisa']);
                 $sisaDibawa = \App\Services\AturanCuti::sisaYangDibawa($sisaMentah);
 
@@ -1378,7 +1378,7 @@ public function kirimRevisi(Request $request, $id)
         }
 
         $hasil = $this->hitungRolloverTahun($tahunDitutup);
-\Illuminate\Support\Facades\DB::transaction(function () use ($hasil, $tahunDitutup) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($hasil, $tahunDitutup) {
     $log = \App\Models\TutupTahunLog::create([
         'tahun_ditutup'  => $tahunDitutup,
         'jumlah_pegawai' => $hasil->count(),
@@ -1413,7 +1413,9 @@ public function kirimRevisi(Request $request, $id)
     }
 });
 
-\App\Models\User::lupakanSnapshot();
+    \App\Models\User::lupakanSnapshot();
+    return redirect()->route('admin.rekap.index')
+    ->with('success', "Tutup Tahun {$tahunDitutup} berhasil. Jatah cuti {$hasil->count()} pegawai sudah diperbarui untuk tahun " . ($tahunDitutup + 1) . ".");
         
     }
     public function dashboardAdmin()

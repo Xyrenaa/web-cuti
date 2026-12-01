@@ -19,6 +19,7 @@ class PengajuanCuti extends Model
     ];
     protected $fillable = [
     'kode_pengajuan',
+    'sumber',
     'user_id',        
     'jenis_cuti_id', 
     'tanggal_mulai',   

@@ -9,7 +9,7 @@ class SubBagianSeksi extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['bagian_bidang_id', 'nama'];
+    protected $fillable = ['bagian_bidang_id', 'nama', 'kode'];
 
     //Relasi 1 Sub-Bagian/Seksi Dimiliki Oleh 1 Bagian/Bidang
     public function bagianBidang()

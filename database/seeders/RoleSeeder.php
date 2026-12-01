@@ -66,7 +66,7 @@ class RoleSeeder extends Seeder
         // --- Ekosistem Tata Usaha (TU) ---
         $tu = BagianBidang::firstOrCreate(['nama' => 'Bagian Tata Usaha'], ['is_tu' => true]);
         $subKeuangan = SubBagianSeksi::firstOrCreate(['bagian_bidang_id' => $tu->id, 'nama' => 'Sub Bagian Perencanaan Dan Keuangan']);
-        $subKepegawaian = SubBagianSeksi::firstOrCreate(['bagian_bidang_id' => $tu->id, 'nama' => 'Sub Bagian Umum Dan Kepegawaian']);
+        $subKepegawaian = SubBagianSeksi::firstOrCreate(['bagian_bidang_id' => $tu->id, 'nama' => 'Sub Bagian Umum Dan Kepegawaian'],['kode' => 'UMUM_KEPEGAWAIAN']);
 
         // --- Ekosistem Bidang Pelayanan ---
         $bidangPelayanan = BagianBidang::firstOrCreate(['nama' => 'Bidang Pelayanan Dan Pengoperasian Bandar Udara'], ['is_tu' => false]);
