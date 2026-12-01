@@ -1237,7 +1237,7 @@ public function kirimRevisi(Request $request, $id)
             bulan: $bulan,
         );
 
-        $namaFile = 'Rekap_Cuti_Pegawai_' . $tahun . ($bulan ? '-' . str_pad($bulan, 2, '0', STR_PAD_LEFT) : '') . '.xlsx';
+        $namaFile = 'Rekap_Cuti_Pegawai_' . $tahun . ($bulan ? '-' . str_pad($bulan, 2, '0', STR_PAD_LEFT) : '') . now()->format('Ymd_His') . '.xlsx';
 
         return \Maatwebsite\Excel\Facades\Excel::download($export, $namaFile);
     }

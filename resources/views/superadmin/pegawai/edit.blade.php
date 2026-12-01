@@ -113,6 +113,15 @@
                 </div>
             </form>
 
+            {{-- ===== NO. TELEPON TERENKRIPSI ===== --}}
+            <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-3">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800">Nomor Telepon</h3>
+                    <p class="text-sm text-gray-500">Data pribadi terenkripsi. Konfirmasi password Anda untuk menampilkan nomor.</p>
+                </div>
+                <x-telepon-terkunci :pegawai="$pegawai" />
+            </div>
+
             {{-- ===== RESET PASSWORD ===== --}}
             <form method="POST" action="{{ route('superadmin.pegawai.password', $pegawai->id) }}"
                   class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-5"

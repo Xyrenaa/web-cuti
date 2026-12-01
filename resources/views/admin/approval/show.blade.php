@@ -20,6 +20,31 @@
                 <!-- KIRI: Informasi Detail -->
                 <div class="lg:col-span-2 space-y-6">
                     
+                    <!-- Card: Data Pemohon -->
+                    <div class="bg-white rounded-2xl p-7 shadow-sm border border-gray-100">
+                        <h3 class="font-bold text-lg text-gray-900 mb-6">Data Pemohon</h3>
+                        <div class="space-y-4">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-1 md:gap-4">
+                                <dt class="text-sm text-gray-500 font-medium">Nama Lengkap</dt>
+                                <dd class="text-sm font-bold text-gray-900 md:col-span-2">{{ $data->user->name ?? '-' }}</dd>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-1 md:gap-4">
+                                <dt class="text-sm text-gray-500 font-medium">NIP</dt>
+                                <dd class="text-sm font-bold text-gray-900 md:col-span-2">{{ $data->user->nip ?? '-' }}</dd>
+                            </div>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-1 md:gap-4 items-start">
+                                <dt class="text-sm text-gray-500 font-medium">No. Telepon</dt>
+                                <dd class="md:col-span-2">
+                                    @if($data->user)
+                                        <x-telepon-terkunci :pegawai="$data->user" />
+                                    @else
+                                        <span class="text-sm text-gray-400">-</span>
+                                    @endif
+                                </dd>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Card: Rincian Cuti -->
                     <div class="bg-white rounded-2xl p-7 shadow-sm border border-gray-100">
                         <h3 class="font-bold text-lg text-gray-900 mb-6">Rincian Cuti</h3>
