@@ -298,62 +298,54 @@ protected function cekAturanPengajuan(Request $request, ?PengajuanCuti $lama = n
         $statusPengajuan = $jabatanMap[$inisialStep] ?? 'Menunggu Persetujuan';
     }
 
-    // 3. Simpan ke Database
-    $jenisCuti = \App\Models\JenisCuti::find($request->jenis_cuti_id);
-$namaCuti = $jenisCuti ? $jenisCuti->nama_cuti : '';
-    $prefix = 'CT';
-if (str_contains($namaCuti, 'Sakit')) {
-    $prefix = 'CS';
-} elseif (str_contains($namaCuti, 'Pengganti')) {
-    $prefix = 'CPB';
-} elseif (str_contains($namaCuti, 'Tahunan')) {
-    $prefix = 'CT';
-} elseif (str_contains($namaCuti, 'Alasan Penting')) {
-    $prefix = 'CAP';
-} elseif (str_contains($namaCuti, 'Besar')) {
-    $prefix = 'CB';
-}
+        $jenisCuti = \App\Models\JenisCuti::findOrFail($request->jenis_cuti_id);
 
-$lastPengajuan = \App\Models\PengajuanCuti::where('jenis_cuti_id', $request->jenis_cuti_id)
-    ->orderBy('id', 'desc')
-    ->first();
-
-$nomorUrut = 1;
-if ($lastPengajuan && $lastPengajuan->kode_pengajuan) {
-    // PENTING: pakai strlen($prefix), BUKAN angka 2 yang di-hardcode.
-    // Prefix 'CT'/'CS'/'CB' memang 2 huruf, tapi 'CAP' (Cuti Alasan
-    // Penting) itu 3 huruf — substr(..., 2) pada "CAP01" menghasilkan
-    // "P01", lalu (int)"P01" jadi 0, sehingga nomorUrut SELALU 1 buat
-    // jenis cuti ini dan pengajuan CAP kedua ke atas pasti tabrakan
-    // kode dengan yang pertama.
-    $lastUrut = (int) substr($lastPengajuan->kode_pengajuan, strlen($prefix));
-    $nomorUrut = $lastUrut + 1;
-}
-
-$kodeBaru = $prefix . str_pad($nomorUrut, 2, '0', STR_PAD_LEFT);
-    PengajuanCuti::create([
-        'kode_pengajuan'    => $kodeBaru,
-        'user_id'           => $user->id,
-        'jenis_cuti_id'     => $request->jenis_cuti_id,
-        'tanggal_mulai'     => $request->tanggal_mulai,
-        'tanggal_selesai'   => $request->tanggal_selesai,
-        'durasi_hari'       => $durasi_hari, // <--- TAMBAHAN UNTUK MENYIMPAN DURASI 
-        'alasan'            => $request->alasan,
-        'lokasi'            => $request->lokasi,
+    $data = [
+        'user_id'              => $user->id,
+        'jenis_cuti_id'        => $jenisCuti->id,
+        'tanggal_mulai'        => $request->tanggal_mulai,
+        'tanggal_selesai'      => $request->tanggal_selesai,
+        'durasi_hari'          => $durasi_hari,
+        'alasan'               => $request->alasan,
+        'lokasi'               => $request->lokasi,
         'surat_pengajuan'      => $surat['path'],
         'surat_pengajuan_nama' => $surat['nama'],
         'bukti_pendukung'      => $bukti ?: null,
-        'approval_step'     => $inisialStep, 
-    ]);
+        'approval_step'        => $inisialStep,
+    ];
 
+    for ($coba = 1; $coba <= 3; $coba++) {
+        try {
+            \Illuminate\Support\Facades\DB::transaction(function () use ($data, $jenisCuti) {
+                PengajuanCuti::create($data + ['kode_pengajuan' => $this->buatKodePengajuan($jenisCuti)]);
+            });
+            break;
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            if ($coba === 3) throw $e;   // bentrok kode karena submit bersamaan: ulangi
+        }
+    }
 
     return redirect()->route('pengajuan.index')->with('success', 'Pengajuan cuti dan dokumen lampiran berhasil dikirim.');
 }
 
+protected function buatKodePengajuan(\App\Models\JenisCuti $jenis): string
+{
+    $prefix = match ($jenis->kode) {
+        'SAKIT' => 'CS', 'PENGGANTI_CB' => 'CPB', 'ALASAN_PENTING' => 'CAP',
+        'BESAR' => 'CB', 'MELAHIRKAN' => 'CM', default => 'CT',
+    };
+
+    $maks = \App\Models\PengajuanCuti::whereRaw('kode_pengajuan REGEXP ?', ['^' . $prefix . '[0-9]+$'])
+        ->selectRaw('MAX(CAST(SUBSTRING(kode_pengajuan, ?) AS UNSIGNED)) AS m', [strlen($prefix) + 1])
+        ->lockForUpdate()
+        ->value('m');
+
+    return $prefix . str_pad((string) (((int) $maks) + 1), 2, '0', STR_PAD_LEFT);
+}
 protected function simpanBerkas(\Illuminate\Http\UploadedFile $file, string $folder): array
 {
     $asli = trim(preg_replace('/[\x00-\x1F\x7F\/\\\\]+/', '', basename($file->getClientOriginalName())));
-    $ext  = strtolower(preg_replace('/[^a-z0-9]/i', '', $file->getClientOriginalExtension()));
+    $ext  = strtolower(preg_replace('/[^a-z0-9]/i', '', $file->Extension()));
 
     $path = $file->storeAs($folder, \Illuminate\Support\Str::random(40) . ($ext ? ".{$ext}" : ''), 'berkas');
 
@@ -555,12 +547,6 @@ public function kirimRevisi(Request $request, $id)
 
         return view('pegawai.notifikasi', compact('notifikasis', 'belumDibaca'));
     }
-    
-    public function tandaiSemuaDibaca()
-    {
-        Auth::user()->unreadNotifications->markAsRead();
-        return back()->with('success', 'Semua notifikasi telah ditandai dibaca.');
-    } 
 
     public function indexKepala(Request $request)
     {
@@ -655,27 +641,8 @@ public function kirimRevisi(Request $request, $id)
 
         public function showKepala($id)
     {
-        $data = \App\Models\PengajuanCuti::with('user')->find($id);
+        $data = \App\Models\PengajuanCuti::with('user')->findOrFail($id);
 
-        if (!$data) {
-            $data = new \App\Models\PengajuanCuti();
-            $data->id = $id;
-            $data->nomor_pengajuan = 'CT.2026.DUMMY-' . $id;
-            $data->jenis_cuti = 'Cuti Tahunan (Mode Dummy)';
-            $data->durasi_hari = 3;
-            $data->tanggal_mulai = now()->addDays(7);
-            $data->created_at = now();
-            $data->alasan = 'Ini adalah teks dummy sementara. Sistem tidak menemukan ID ' . $id . ' di database.';
-            $data->lampiran = null;
-            $data->approval_step = 2;
-            $data->status = 'Menunggu';
-
-            $dummyUser = new \App\Models\User();
-            $dummyUser->name = 'Budi Dummy (Tester)';
-            $data->setRelation('user', $dummyUser);
-
-            return view('kepala.approval.show', compact('data'));
-        }
 
         $user = Auth::user();
 
@@ -752,88 +719,79 @@ public function kirimRevisi(Request $request, $id)
     public function showApproval($id)
     {
         // cari data asli di database terlebih dahulu
-        $data = \App\Models\PengajuanCuti::with(['user', 'jenisCuti'])->find($id);
+        $data = \App\Models\PengajuanCuti::with(['user', 'jenisCuti'])->findOrFail($id);
         
         return view('admin.approval.show', compact('data'));
     }
 
     public function verifikasiAdmin(Request $request, $id)
-    {
-        $action = $request->input('action');
-        $catatan = $request->input('catatan'); 
+{
+    $pengajuan = \App\Models\PengajuanCuti::with('user')->findOrFail($id);
+    $admin     = Auth::user();
 
-        $pengajuan = \App\Models\PengajuanCuti::find($id);
+    abort_if((int) $pengajuan->user_id === (int) $admin->id, 403,
+        'Anda tidak dapat memproses pengajuan cuti Anda sendiri.');
 
-        // JIKA DATA TIDAK ADA (MODE DUMMY)
-        if (!$pengajuan) {
-            if (in_array($id, [1, 2, 3])) { 
-                if ($action == 'setujui') {
-                    return redirect()->route('admin.approval.index')->with('success', '(Mode Dummy) Berkas berhasil diteruskan/diselesaikan.');
-                } elseif ($action == 'revisi') {
-                    return redirect()->route('admin.approval.index')->with('warning', '(Mode Dummy) Berkas direvisi dengan catatan: ' . $catatan);
-                } elseif ($action == 'tolak') {
-                    return redirect()->route('admin.approval.index')->with('error', '(Mode Dummy) Berkas ditolak dengan alasan: ' . $catatan);
-                }
-            }
-            abort(404);
-        }
+    $request->validate([
+        'action'      => ['required', \Illuminate\Validation\Rule::in(['setujui', 'revisi', 'tolak'])],
+        'catatan'     => ['nullable', 'string', 'max:1000'],
+        'dokumen_ttd' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'],
+    ]);
 
-        // =========================================================
-        // JIKA DATA ASLI (DATABASE)
-        // =========================================================
-        if ($action == 'setujui') {
-            if ($pengajuan->approval_step == 3) {
-                // Admin meneruskan ke Kasubag — sertakan dokumen bertanda tangan (opsional)
-                $request->validate([
-                    'dokumen_ttd' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
-                ]);
+    $action = $request->input('action');
+    $step   = (int) $pengajuan->approval_step;
 
-                if ($request->hasFile('dokumen_ttd')) {
-                    $berkas = $this->simpanBerkas($request->file('dokumen_ttd'), 'dokumen/ttd_kepala');
-
-                    $daftarTtd = $pengajuan->dokumen_ttd ?? [];
-                    $daftarTtd[] = [
-                        'step'  => 3,
-                        'peran' => 'Admin Kepegawaian',
-                        'nama'  => Auth::user()->name,
-                        'file'      => $berkas['path'],
-                        'nama_file' => $berkas['nama'],
-                        'waktu'     => now()->toDateTimeString(),
-                    ];
-                    $pengajuan->dokumen_ttd = $daftarTtd;
-                }
-
-                $pengajuan->approval_step = 4;
-                $pengajuan->save();
-              } elseif ($pengajuan->approval_step == 7) {
-                // GERBANG PLH: Kepala (selain Kepala Kantor) wajib sudah menunjuk PLH
-                if ($pengajuan->butuhPlh() && ! $pengajuan->plh_user_id) {
-                    return redirect()->route('admin.approval.show', $pengajuan->id)
-                        ->with('error', "Tidak bisa difinalisasi: {$pengajuan->user->name} belum menunjuk PLH (Pelaksana Harian). Minta yang bersangkutan menunjuk PLH dari halaman detail pengajuannya, lalu coba lagi.");
-                }
-
-                // Admin finalisasi dan selesai (tidak perlu dokumen ttd di tahap ini)
-                $pengajuan->update(['approval_step' => 8,]);
-            }
-            return redirect()->route('admin.approval.index')->with('success', 'Berkas berhasil diproses.');
-            
-        } elseif ($action == 'revisi' && $pengajuan->approval_step == 7) {
-            $request->validate(['catatan' => 'required|string|max:1000'], ['catatan.required' => 'Alasan revisi wajib diisi.']);
-            $pengajuan->update([
-                'approval_step' => 9, 
-                'catatan_penolakan' =>$catatan,
-            ]);
-            return redirect()->route('admin.approval.index')->with('warning', 'Berkas dikembalikan ke pegawai. Alasan: ' . $catatan);
-            
-        } elseif ($action == 'tolak' && $pengajuan->approval_step == 7) {
-             $request->validate(['catatan' => 'required|string|max:1000'], ['catatan.required' => 'Alasan penolakan wajib diisi.']);
-            $pengajuan->update([
-                'approval_step' => 0, 
-                'catatan_penolakan' => $catatan,
-            ]);
-            return redirect()->route('admin.approval.index')->with('error', 'Berkas pengajuan cuti ditolak. Alasan: ' . $catatan);
-        }
+    if (! in_array($step, [3, 7], true)) {
+        return redirect()->route('admin.approval.index')
+            ->with('error', 'Pengajuan ini sedang tidak berada di meja Admin Kepegawaian.');
     }
+
+    if ($action === 'setujui') {
+        if ($step === 3) {
+            if ($request->hasFile('dokumen_ttd')) {
+                $berkas = $this->simpanBerkas($request->file('dokumen_ttd'), 'dokumen/ttd_kepala');
+                $daftarTtd   = $pengajuan->dokumen_ttd ?? [];
+                $daftarTtd[] = [
+                    'step' => 3, 'peran' => 'Admin Kepegawaian', 'nama' => $admin->name,
+                    'file' => $berkas['path'], 'nama_file' => $berkas['nama'],
+                    'waktu' => now()->toDateTimeString(),
+                ];
+                $pengajuan->dokumen_ttd = $daftarTtd;
+            }
+            $pengajuan->approval_step = 4;
+            $pengajuan->save();
+        } else { // step 7: finalisasi
+            if ($pengajuan->butuhPlh() && ! $pengajuan->plh_user_id) {
+                return redirect()->route('admin.approval.show', $pengajuan->id)->with('error',
+                    "Tidak bisa difinalisasi: {$pengajuan->user->name} belum menunjuk PLH (Pelaksana Harian).");
+            }
+            $pengajuan->update(['approval_step' => 8]);
+        }
+
+        return redirect()->route('admin.approval.index')->with('success', 'Berkas berhasil diproses.');
+    }
+
+    // revisi / tolak hanya pada finalisasi (perilaku lama dipertahankan)
+    if ($step !== 7) {
+        return redirect()->route('admin.approval.show', $pengajuan->id)
+            ->with('error', 'Revisi dan penolakan hanya dapat dilakukan pada tahap finalisasi.');
+    }
+
+    $request->validate(['catatan' => ['required', 'string', 'max:1000']], [
+        'catatan.required' => $action === 'revisi' ? 'Alasan revisi wajib diisi.' : 'Alasan penolakan wajib diisi.',
+    ]);
+
+    $pengajuan->update([
+        'approval_step'     => $action === 'revisi' ? 9 : 0,
+        'catatan_penolakan' => $request->catatan,
+    ]);
+
+    return redirect()->route('admin.approval.index')->with(
+        $action === 'revisi' ? 'warning' : 'error',
+        $action === 'revisi' ? 'Berkas dikembalikan ke pegawai. Alasan: ' . $request->catatan
+                             : 'Berkas pengajuan cuti ditolak. Alasan: ' . $request->catatan
+    );
+}
         public function unggahSuratCuti(Request $request, $id)
     {
         $pengajuan = PengajuanCuti::findOrFail($id);
@@ -859,6 +817,12 @@ public function kirimRevisi(Request $request, $id)
             'surat_cuti_final_nama' => $berkas['nama'],
             'surat_cuti_final_at'   => now(),
         ]);
+        $pengajuan->loadMissing('user')->user->notify(new StatusCutiNotification(
+            'Surat Cuti Tersedia',
+            "Surat cuti untuk pengajuan {$pengajuan->kode_pengajuan} sudah diunggah Admin Kepegawaian dan dapat diunduh.",
+            ['tipe' => 'status', 'kode_pengajuan' => $pengajuan->kode_pengajuan,
+            'pengajuan_id' => $pengajuan->id, 'url' => route('pegawai.detail', $pengajuan->id)]
+        ));
 
         if ($lama) {
             foreach (['berkas', 'public'] as $disk) {
@@ -881,11 +845,7 @@ public function kirimRevisi(Request $request, $id)
     // 1. MESIN TOMBOL SETUJUI
       public function approveKepala(Request $request, $id)
     {
-        $pengajuan = \App\Models\PengajuanCuti::with('user')->find($id);
-
-        if (!$pengajuan) {
-            return redirect()->route('kepala.approval.index')->with('success', '[DUMMY MODE] Seolah-olah berhasil disetujui dan diteruskan!');
-        }
+        $pengajuan = \App\Models\PengajuanCuti::with('user')->findOrFail($id);
 
         $user = Auth::user();
 
@@ -906,8 +866,13 @@ public function kirimRevisi(Request $request, $id)
         $stepBerikutnya = $this->alurKepala[$peranAktif]['lanjut'];
 
         // Upload dokumen yang sudah ditandatangani (opsional)
-        $request->validate([
-            'dokumen_ttd' => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
+        $aturanTtd = $peranAktif === 'Kepala Kantor'
+            ? ['nullable', 'file', 'mimes:pdf', 'mimetypes:application/pdf', 'max:5120']
+            : ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,doc,docx', 'max:5120'];
+
+        $request->validate(['dokumen_ttd' => $aturanTtd], [
+            'dokumen_ttd.mimes'     => 'Dokumen tanda tangan Kepala Kantor harus berformat PDF.',
+            'dokumen_ttd.mimetypes' => 'Dokumen tanda tangan Kepala Kantor harus berformat PDF.',
         ]);
 
         if ($request->hasFile('dokumen_ttd')) {
@@ -1462,7 +1427,6 @@ public function kirimRevisi(Request $request, $id)
 
     // Catatan: Jika di tabel users belum ada kolom ini, kamu bisa menggunakan angka statis dulu
     // atau nanti kita buatkan file migrasinya.
-    $totalJatah = $user->jatah_cuti ?? 12;
     $jatahTahunIni  = 12; // jatah dasar tahun berjalan
     $jatahTahunLalu = max(0, $totalJatah - $jatahTahunIni);
         $terpakai = \App\Models\PengajuanCuti::where('user_id', $user->id)

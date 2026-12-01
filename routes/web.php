@@ -86,7 +86,6 @@ Route::middleware('auth')->get('/api/sub-bagian/{bagian_id}', function ($bagian_
 // ROUTE ADMIN (Wajib login)
 Route::middleware(['auth', 'verified', 'role:Admin Kepegawaian'])->group(function () {
     Route::get('/admin/migrasi-data', [MigrasiDataController::class, 'index'])->name('admin.migrasi.index');
-    Route::post('/admin/migrasi-data/pegawai', [MigrasiDataController::class, 'importPegawai'])->name('admin.migrasi.pegawai');
     Route::post('/admin/migrasi-data/rekap', [MigrasiDataController::class, 'importRekap'])->name('admin.migrasi.rekap');
     Route::get('/admin/dashboard', [PengajuanController::class, 'dashboardAdmin'])->name('admin.dashboard');
 
@@ -123,6 +122,9 @@ Route::middleware(['auth', 'verified', 'role:Superadmin'])->prefix('superadmin')
     Route::put('/pegawai/{id}/password', [SuperadminPegawaiController::class, 'resetPassword'])->whereNumber('id')->name('pegawai.password');
     Route::get('/pegawai/tambah', [SuperadminPegawaiController::class, 'create'])->name('pegawai.create');
     Route::post('/pegawai', [SuperadminPegawaiController::class, 'store'])->name('pegawai.store');
+    Route::get('/pegawai/import', [SuperadminPegawaiController::class, 'importForm'])->name('pegawai.import.form');
+    Route::get('/pegawai/import/template', [SuperadminPegawaiController::class, 'importTemplate'])->name('pegawai.import.template');
+    Route::post('/pegawai/import', [SuperadminPegawaiController::class, 'importProses'])->name('pegawai.import.proses');
     // Plh & Plt
     Route::get('/penugasan', [SuperadminPenugasanController::class, 'index'])->name('penugasan.index');
     Route::get('/penugasan/create', [SuperadminPenugasanController::class, 'create'])->name('penugasan.create');

@@ -67,10 +67,9 @@ class SuperadminPegawaiController extends Controller
             // 18 digit: syarat agar email sementara dikenali sistem (User::emailSementara)
             'nip'                 => ['required', 'regex:/^\d{18}$/', 'unique:users,nip'],
             'bagian_bidang_id'    => ['required', 'exists:bagian_bidangs,id'],
-            'sub_bagian_seksi_id' => [
-                'required',
-                Rule::exists('sub_bagian_seksis', 'id')->where('bagian_bidang_id', $request->input('bagian_bidang_id')),
-            ],
+            'sub_bagian_seksi_id' => ['required', Rule::exists('sub_bagian_seksis', 'id')->where('bagian_bidang_id', $request->input('bagian_bidang_id')),],
+            'jenis_kelamin'      => ['required', Rule::in(['L', 'P'])],
+            'status_kepegawaian' => ['nullable', Rule::in(['PNS', 'PPPK'])],   // kosong = otomatis dari NIP
         ], [
             'name.required'                => 'Nama wajib diisi.',
             'nip.regex'                    => 'NIP harus terdiri dari tepat 18 digit angka.',
@@ -173,7 +172,7 @@ class SuperadminPegawaiController extends Controller
         $pegawai = User::bukanSuperadmin()->findOrFail($id);
 
         $request->validate([
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', \Illuminate\Validation\Rules\Password::defaults()],
         ], [
             'password.min'       => 'Password minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
@@ -200,4 +199,99 @@ class SuperadminPegawaiController extends Controller
     {
         return $pegawai->hasAnyRole(User::ROLE_KEPALA);
     }
+    public function importForm()
+{
+    $bagians = BagianBidang::with('subBagianSeksis')->orderBy('nama')->get();
+    return view('superadmin.pegawai.import', compact('bagians'));
+}
+
+public function importTemplate()
+{
+    return \Maatwebsite\Excel\Facades\Excel::download(new \App\Exports\TemplatePegawaiExport, 'template_pegawai.xlsx');
+}
+
+public function importProses(Request $request)
+{
+    set_time_limit(300);   // bcrypt per akun ±0,2 dtk
+    $request->validate(['file_pegawai' => ['required', 'file', 'mimes:xlsx', 'max:2048']]);
+
+    $baris = \Maatwebsite\Excel\Facades\Excel::toCollection(new \App\Imports\PegawaiBaruImport, $request->file('file_pegawai'))
+        ->first() ?? collect();
+    $baris = $baris->filter(fn ($r) => $r->filter(fn ($v) => filled($v))->isNotEmpty())->values();
+
+    if ($baris->isEmpty()) return back()->withErrors(['file_pegawai' => 'File kosong.']);
+    if ($baris->count() > 500) return back()->withErrors(['file_pegawai' => 'Maksimal 500 baris per file.']);
+
+    $peta = BagianBidang::with('subBagianSeksis')->get()->mapWithKeys(fn ($b) => [
+        mb_strtolower(trim($b->nama)) => ['id' => $b->id, 'sub' => $b->subBagianSeksis
+            ->mapWithKeys(fn ($s) => [mb_strtolower(trim($s->nama)) => $s->id])->all()],
+    ])->all();
+    $nipAda   = User::pluck('nip')->filter()->flip();
+    $emailAda = User::pluck('email')->map(fn ($e) => mb_strtolower($e))->flip();
+
+    $valid = []; $galat = []; $nipFile = [];
+
+    foreach ($baris as $i => $r) {
+        $no = $i + 2;   // baris di Excel (1 = header)
+        $e  = [];
+
+        $nama   = trim((string) ($r['nama'] ?? ''));
+        $rawNip = $r['nip'] ?? null;
+        $nip    = is_string($rawNip) ? User::bersihkanNip($rawNip) : '';
+
+        if ($nama === '' || mb_strlen($nama) > 255) $e[] = 'nama kosong atau lebih dari 255 karakter';
+
+        if (! is_string($rawNip))                   $e[] = 'NIP harus berformat Teks (bukan angka). Pakai template';
+        elseif (! preg_match('/^\d{18}$/', $nip))   $e[] = 'NIP harus 18 digit';
+        elseif (isset($nipAda[$nip]))               $e[] = 'NIP sudah terdaftar';
+        elseif (isset($nipFile[$nip]))              $e[] = "NIP ganda dengan baris {$nipFile[$nip]}";
+        elseif (isset($emailAda[$nip . '@otban3.com'])) $e[] = 'email sementara untuk NIP ini sudah dipakai';
+        if (preg_match('/^\d{18}$/', $nip)) $nipFile[$nip] = $no;
+
+        $jk = match (mb_strtoupper(trim((string) ($r['jenis_kelamin'] ?? '')))) {
+            'L', 'LAKI-LAKI', 'LAKI LAKI' => 'L', 'P', 'PEREMPUAN' => 'P', default => null,
+        };
+        if (! $jk) $e[] = 'jenis_kelamin harus L atau P';
+
+        $status = mb_strtoupper(trim((string) ($r['status_kepegawaian'] ?? '')));
+        if ($status === '') $status = User::statusKepegawaianDariNip($nip);
+        if (! in_array($status, ['PNS', 'PPPK'], true)) $e[] = 'status_kepegawaian harus PNS atau PPPK';
+
+        $kb = mb_strtolower(trim((string) ($r['bagian_bidang'] ?? '')));
+        $ks = mb_strtolower(trim((string) ($r['sub_bagian_seksi'] ?? '')));
+        $bagianId = $peta[$kb]['id'] ?? null;
+        $subId    = $peta[$kb]['sub'][$ks] ?? null;
+        if (! $bagianId) $e[] = 'bagian_bidang tidak dikenal';
+        elseif (! $subId) $e[] = 'sub_bagian_seksi tidak dikenal pada bagian tersebut';
+
+        if ($e) { $galat[] = "Baris {$no}: " . implode('; ', $e); continue; }
+
+        $valid[] = compact('nama', 'nip', 'jk', 'status', 'bagianId', 'subId');
+    }
+
+    if ($galat) {
+        return back()->with('import_galat', array_slice($galat, 0, 100))
+                     ->with('import_galat_total', count($galat));
+    }
+
+    $akun = [];
+    \Illuminate\Support\Facades\DB::transaction(function () use ($valid, &$akun) {
+        foreach ($valid as $v) {
+            $password = User::buatPasswordAwal();
+            $user = User::create([
+                'name' => $v['nama'], 'nip' => $v['nip'], 'email' => $v['nip'] . '@otban3.com',
+                'password' => $password, 'jenis_kelamin' => $v['jk'], 'status_kepegawaian' => $v['status'],
+                'bagian_bidang_id' => $v['bagianId'], 'sub_bagian_seksi_id' => $v['subId'],
+                'jatah_cuti' => \App\Services\AturanCuti::jatahDasar(), 'wajib_ganti_kredensial' => true,
+            ]);
+            $user->assignRole('Pegawai');
+            $akun[] = ['nip' => $v['nip'], 'nama' => $v['nama'], 'password' => $password];
+        }
+    });
+
+    Log::info('Superadmin import pegawai', ['superadmin_id' => $request->user()->id, 'jumlah' => count($akun)]);
+
+    return response()->view('superadmin.pegawai.import-hasil', compact('akun'))
+        ->header('Cache-Control', 'no-store');
+}
 }

@@ -30,15 +30,7 @@
         if (isset($meja)) {
             // Sumber kebenaran = controller (mejaSayaDetail): sudah memperhitungkan unit dan PLH
             $bisaAksi = $meja !== null;
-        } else {
-            // Fallback mode dummy (data tidak ditemukan di DB)
-            foreach ($mapPeran as $peran => $stepPeran) {
-                if ($user && $user->hasRole($peran) && $step == $stepPeran) {
-                    $bisaAksi = true;
-                    break;
-                }
-            }
-        }
+        } 
     @endphp
 
     <div class="py-8 mx-auto max-w-7xl sm:px-6 lg:px-8">
@@ -212,7 +204,7 @@
                             <label class="block mb-1 text-xs font-semibold text-gray-600">
                                 Upload Dokumen yang Sudah Ditandatangani <span class="font-normal text-gray-400">(opsional)</span>
                             </label>
-                            <input type="file" name="dokumen_ttd" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                            <input type="file" name="dokumen_ttd" accept="{{ ($meja['peran'] ?? '') === 'Kepala Kantor' ? '.pdf' : '.pdf,.jpg,.jpeg,.png,.doc,.docx' }}"
                                 class="block w-full mb-3 text-xs text-gray-600 border border-gray-300 rounded-lg file:mr-3 file:py-2 file:px-3 file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#2A65F3] hover:file:bg-blue-100">
 
                             <button type="button" onclick="konfirmasiAksi('approve')" class="w-full px-6 py-2.5 text-sm font-semibold text-white transition bg-[#2A65F3] rounded-lg shadow-sm hover:bg-blue-700">
