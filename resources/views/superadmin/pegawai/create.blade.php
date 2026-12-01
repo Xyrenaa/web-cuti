@@ -68,6 +68,36 @@
                     </div>
                 </div>
 
+                <div>
+                    <label for="jenis_kelamin" class="block text-sm font-medium text-gray-700">
+                        Jenis Kelamin <span class="text-red-500">*</span>
+                    </label>
+                    <select name="jenis_kelamin" id="jenis_kelamin" required
+                        class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        <option value="">-- Pilih Jenis Kelamin --</option>
+                        <option value="L" @selected(old('jenis_kelamin') === 'L')>Laki-laki (L)</option>
+                        <option value="P" @selected(old('jenis_kelamin') === 'P')>Perempuan (P)</option>
+                    </select>
+                    @error('jenis_kelamin')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div>
+                    <label for="status_kepegawaian" class="block text-sm font-medium text-gray-700">
+                        Status Kepegawaian
+                    </label>
+                    <select name="status_kepegawaian" id="status_kepegawaian"
+                        class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 text-sm">
+                        <option value="" @selected(old('status_kepegawaian') === '')>Otomatis dari NIP</option>
+                        <option value="PNS" @selected(old('status_kepegawaian') === 'PNS')>PNS</option>
+                        <option value="PPPK" @selected(old('status_kepegawaian') === 'PPPK')>PPPK</option>
+                    </select>
+                    @error('status_kepegawaian')
+                        <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                </div>
+
                 <div class="pt-2 flex items-center gap-3">
                     <button class="bg-blue-600 text-white px-6 py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-700">Tambah Pegawai</button>
                     <a href="{{ route('superadmin.pegawai.index') }}" class="text-sm text-gray-500 hover:text-gray-800">Batal</a>
