@@ -31,7 +31,6 @@ class PengajuanCuti extends Model
     'dokumen_ttd',
     'approval_step',
     'plh_user_id',     
-    'status_pengajuan',
     'catatan_penolakan', 
     'surat_pengajuan_nama',
     'surat_cuti_final',
@@ -257,5 +256,10 @@ public function daftarBerkas(string $jenis): array
 public function urlBerkas(string $jenis, int $index = 0): string
 {
     return route('berkas.unduh', ['pengajuan' => $this->id, 'jenis' => $jenis, 'index' => $index]);
+}
+
+public function riwayat()
+{
+    return $this->hasMany(PengajuanCutiRiwayat::class)->orderBy('terjadi_pada')->orderBy('id');
 }
 }

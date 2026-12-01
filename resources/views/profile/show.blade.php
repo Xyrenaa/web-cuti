@@ -44,12 +44,12 @@
                                     {{ $user->subBagianSeksi->nama }} — {{ $user->bagianBidang->nama }}
                                 @elseif($user->bagianBidang)
                                     {{-- Kepala Bidang/Bagian/TU: tidak punya sub-unit sendiri, jadi tampilkan jabatannya --}}
-                                    {{ $user->level_jabatan ?? 'Pegawai' }} — {{ $user->bagianBidang->nama }}
+                                    {{ $user->nama_jabatan}} — {{ $user->bagianBidang->nama }}
                                 @elseif($user->subBagianSeksi)
-                                    {{ $user->level_jabatan ?? 'Pegawai' }} — {{ $user->subBagianSeksi->nama }}
+                                    {{ $user->nama_jabatan}} — {{ $user->subBagianSeksi->nama }}
                                 @else
                                     {{-- Kepala Kantor (atau akun lain tanpa unit spesifik): jangan tampilkan "Pegawai — Instansi" --}}
-                                    {{ $user->level_jabatan ?? 'Pegawai' }}
+                                    {{ $user->nama_jabatan}}
                                 @endif
                             </p>
                         </div>

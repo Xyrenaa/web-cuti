@@ -70,15 +70,15 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
         }
 
         $query->withSum(['pengajuanCutis as terpakai_tahun' => function ($q) use ($tahun) {
-            $q->where('approval_step', 8)->whereYear('tanggal_mulai', $tahun)
+            $q->where('approval_step', 8)->whereBetween('tanggal_mulai', ["$tahun-01-01", "$tahun-12-31"])
               ->whereHas('jenisCuti', fn ($j) => $j->where('mengurangi_kuota', true));
         }], 'durasi_hari');
 
         $query->withCount(['pengajuanCutis as jumlah_ajuan' => $this->constraintPengajuan()]);
 
         $query->withExists(['pengajuanCutis as punya_cuti_besar' => function ($q) use ($tahun) {
-            $q->where('approval_step', 8)->whereYear('tanggal_mulai', $tahun)
-              ->whereHas('jenisCuti', fn ($j) => $j->where('nama_cuti', 'Cuti Besar'));
+            $q->where('approval_step', 8)->whereBetween('tanggal_mulai', ["$tahun-01-01", "$tahun-12-31"])
+              ->whereHas('jenisCuti', fn ($j) => $j->where('hanguskan_jatah_berjalan', true));
         }]);
 
         return $query->orderBy('name')->get();

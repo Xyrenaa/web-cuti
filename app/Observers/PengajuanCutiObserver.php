@@ -25,6 +25,16 @@ class PengajuanCutiObserver
 
     public function created(PengajuanCuti $pengajuan): void
     {
+        if ($pengajuan->sumber !== 'migrasi') {
+    \App\Models\PengajuanCutiRiwayat::create([
+        'pengajuan_cuti_id' => $pengajuan->id,
+        'step_dari'         => null,
+        'step_ke'           => (int) $pengajuan->approval_step,
+        'oleh_user_id'      => Auth::id(),
+        'peran'             => 'Pemohon',
+    ]);
+}
+
         $pengajuan->user?->notify(new StatusCutiNotification(
             'Pengajuan Cuti Terkirim',
             "Pengajuan {$pengajuan->kode_pengajuan} berhasil dikirim dan kini menunggu {$this->label($pengajuan->approval_step)}.",
@@ -78,6 +88,17 @@ class PengajuanCutiObserver
 
         $stepLama = (int) $pengajuan->getOriginal('approval_step');
         $stepBaru = (int) $pengajuan->approval_step;
+
+        if ($pengajuan->sumber !== 'migrasi') {
+    \App\Models\PengajuanCutiRiwayat::create([
+        'pengajuan_cuti_id' => $pengajuan->id,
+        'step_dari'         => $stepLama,
+        'step_ke'           => $stepBaru,
+        'oleh_user_id'      => Auth::id(),
+        'peran'             => $this->label($stepLama),
+        'catatan'           => in_array($stepBaru, [0, 9], true) ? $pengajuan->catatan_penolakan : null,
+    ]);
+}
 
         $this->kabariPemohon($pengajuan, $stepLama, $stepBaru);
         $this->kabariMejaTujuan($pengajuan);
@@ -303,7 +324,7 @@ class PengajuanCutiObserver
             3, 7 => User::role('Admin Kepegawaian')->get(),
             4 => User::role('Kepala Sub-Bagian')
                 ->whereHas('bagianBidang', fn ($q) => $q->where('is_tu', true))
-                ->whereHas('subBagianSeksi', fn ($q) => $q->where('nama', 'like', '%Kepegawaian%'))
+                ->whereHas('subBagianSeksi', fn ($q) => $q->where('kode', 'UMUM_KEPEGAWAIAN'))                
                 ->get(),
             5 => User::role('Kepala TU')->get(),
             6 => User::role('Kepala Kantor')->get(),

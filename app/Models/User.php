@@ -116,30 +116,48 @@ class User extends Authenticatable
      * - koreksi_terpakai = selisih antara angka sheet JATAH CUTI dan riwayat yang tercatat.
      * - Cuti Besar: hak cuti tahunan tahun berjalan hangus, sisa tahun lalu tetap ada.
      */
-    public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBesar = false): array
-    {
-        $saldoLalu = (int) $user->saldo_tahun_lalu;
-        $jatah = (int) ($user->jatah_cuti ?? \App\Services\AturanCuti::jatahDasar());
+   /** Snapshot tahun yang sudah ditutup: 1 query per tahun per request. */
+private static array $snapshotCache = [];
 
-        if ($cutiBesar) {
-            $jatah = min($jatah, $saldoLalu);
-        }
+public static function snapshotTahun(int $tahun)
+{
+    return self::$snapshotCache[$tahun] ??= SaldoCutiTahunan::where('tahun', $tahun)->get()->keyBy('user_id');
+}
 
-        $terpakai = max(0, $terpakaiTercatat + (int) $user->koreksi_terpakai);
+public static function lupakanSnapshot(): void
+{
+    self::$snapshotCache = [];
+}
 
-        return array_merge(self::hitungSaldo($jatah, $saldoLalu, $terpakai), [
-            'kuota'      => $jatah,
-            'terpakai'   => $terpakai,
-            'cuti_besar' => $cutiBesar,
-        ]);
+public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBesar = false, ?int $tahun = null): array
+{
+    // Tahun yang sudah ditutup memakai nilai beku; selain itu pakai kolom users (tahun berjalan).
+    $snap = $tahun ? self::snapshotTahun($tahun)->get($user->id) : null;
+
+    $saldoLalu = (int) ($snap?->saldo_dibawa ?? $user->saldo_tahun_lalu);
+    $jatah     = (int) ($snap?->jatah_total ?? $user->jatah_cuti ?? \App\Services\AturanCuti::jatahDasar());
+    $koreksi   = (int) ($snap?->koreksi_terpakai ?? $user->koreksi_terpakai);
+
+    if ($cutiBesar) {
+        $jatah = min($jatah, $saldoLalu);
     }
+
+    $terpakai = max(0, $terpakaiTercatat + $koreksi);
+
+    return array_merge(self::hitungSaldo($jatah, $saldoLalu, $terpakai), [
+        'kuota'      => $jatah,
+        'terpakai'   => $terpakai,
+        'cuti_besar' => $cutiBesar,
+    ]);
+}
+    
 
     public function punyaCutiBesar(int $tahun): bool
     {
         return $this->pengajuanCutis()
             ->where('approval_step', 8)
             ->whereYear('tanggal_mulai', $tahun)
-            ->whereHas('jenisCuti', fn ($q) => $q->where('nama_cuti', 'Cuti Besar'))
+            ->whereHas('jenisCuti', fn ($q) => $q->where('hanguskan_jatah_berjalan', true))
             ->exists();
     }
 
@@ -256,7 +274,6 @@ class User extends Authenticatable
         'jenis_kelamin',
         'bagian_bidang_id',
         'sub_bagian_seksi_id',
-        'level_jabatan',
         'jatah_cuti',
         'status_kepegawaian',
         'wajib_ganti_kredensial',
@@ -299,10 +316,6 @@ class User extends Authenticatable
             'wajib_ganti_kredensial' => 'boolean',
         ];
     }
-    public function atasan()
-    {
-        return $this->belongsTo(User::class, 'atasan_id');
-    }
 
     public function pengajuanCutis()
     {
@@ -323,4 +336,8 @@ class User extends Authenticatable
     {
         return $this->belongsTo(SubBagianSeksi::class, 'sub_bagian_seksi_id');
     }
+    public function getNamaJabatanAttribute(): string
+{
+    return collect(self::ROLE_KEPALA)->first(fn ($r) => $this->hasRole($r)) ?? 'Pegawai';
+}
 }

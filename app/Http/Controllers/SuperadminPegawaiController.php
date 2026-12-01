@@ -96,7 +96,6 @@ class SuperadminPegawaiController extends Controller
                 'password'               => self::PASSWORD_AWAL, // di-hash otomatis oleh cast 'hashed'
                 'bagian_bidang_id'       => $data['bagian_bidang_id'],
                 'sub_bagian_seksi_id'    => $data['sub_bagian_seksi_id'],
-                'level_jabatan'          => 'Pegawai',
                 'jatah_cuti'             => \App\Services\AturanCuti::jatahDasar(),
                 'status_kepegawaian'     => User::statusKepegawaianDariNip($data['nip']),
                 'wajib_ganti_kredensial' => true,
@@ -154,7 +153,6 @@ class SuperadminPegawaiController extends Controller
 
         $data = $request->validate($aturan);
 
-        // Jangan pernah menyentuh role/level_jabatan, dan kunci unit untuk akun kepala.
         $pegawai->fill($data);
 
         $berubah = array_keys($pegawai->getDirty());

@@ -49,7 +49,6 @@ function cutiUji(User $u, int $tahun, int $bulan, int $step, int $hari = 2): Pen
         'tanggal_selesai' => $mulai->copy()->addDays($hari - 1)->toDateString(),
         'durasi_hari' => $hari,
         'alasan' => 'Alasan rahasia pribadi',
-        'status_pengajuan' => 'Uji',
         'approval_step' => $step,
     ]);
 }

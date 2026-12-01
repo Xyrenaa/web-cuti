@@ -23,7 +23,6 @@ class PegawaiImport implements WithMultipleSheets, WithEvents
         return [
             AfterImport::class => function (AfterImport $event) {
                 User::whereDoesntHave('roles')
-                    ->where('level_jabatan', 'Pegawai')
                     ->chunkById(200, function ($users) {
                         foreach ($users as $user) {
                             $user->assignRole('Pegawai');
