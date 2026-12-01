@@ -96,7 +96,8 @@ class SuperadminPegawaiController extends Controller
                 'bagian_bidang_id'       => $data['bagian_bidang_id'],
                 'sub_bagian_seksi_id'    => $data['sub_bagian_seksi_id'],
                 'jatah_cuti'             => \App\Services\AturanCuti::jatahDasar(),
-                'status_kepegawaian'     => User::statusKepegawaianDariNip($data['nip']),
+                'jenis_kelamin'          => $data['jenis_kelamin'],
+                'status_kepegawaian' => $data['status_kepegawaian'] ?? User::statusKepegawaianDariNip($data['nip']),
                 'wajib_ganti_kredensial' => true,
             ]);
             $user->assignRole('Pegawai');

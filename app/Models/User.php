@@ -314,6 +314,7 @@ public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBe
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'wajib_ganti_kredensial' => 'boolean',
+            'telepon' => 'encrypted',
         ];
     }
 
@@ -340,4 +341,5 @@ public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBe
 {
     return collect(self::ROLE_KEPALA)->first(fn ($r) => $this->hasRole($r)) ?? 'Pegawai';
 }
+
 }

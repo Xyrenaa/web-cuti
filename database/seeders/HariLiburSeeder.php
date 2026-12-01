@@ -8,27 +8,47 @@ use App\Models\HariLibur;
 class HariLiburSeeder extends Seeder
 {
     public function run(): void
-    {
-        $libur = [
-            // Tanggal tetap setiap tahun
-            ['2026-01-01', 'Tahun Baru Masehi'],
-            ['2026-05-01', 'Hari Buruh Internasional'],
-            ['2026-06-01', 'Hari Lahir Pancasila'],
-            ['2026-08-17', 'Hari Kemerdekaan RI'],
-            ['2026-12-25', 'Hari Raya Natal'],
-            ['2027-01-01', 'Tahun Baru Masehi'],
-            ['2027-05-01', 'Hari Buruh Internasional'],
-            ['2027-06-01', 'Hari Lahir Pancasila'],
-            ['2027-08-17', 'Hari Kemerdekaan RI'],
-            ['2027-12-25', 'Hari Raya Natal'],
+{
+    // Format: [tanggal, keterangan, jenis]
+    // 2026: hanya yang masih relevan. Sumber: SKB 3 Menteri 2026.
+    // 2027: SKB 3 Menteri ditetapkan 15 September 2026.
+    $daftar = [
+        ['2026-12-24', 'Cuti Bersama Natal', 'cuti_bersama'],
+        ['2026-12-25', 'Hari Raya Natal', 'nasional'],
 
-            // TODO: tambahkan libur yang tanggalnya berubah tiap tahun (Idul Fitri,
-            // Idul Adha, Nyepi, Waisak, Imlek, Isa Almasih, dst) beserta cuti bersama,
-            // salin dari SKB 3 Menteri tahun yang bersangkutan.
-        ];
+        ['2027-01-01', 'Tahun Baru 2027 Masehi', 'nasional'],
+        ['2027-01-05', 'Isra Mikraj Nabi Muhammad SAW', 'nasional'],
+        ['2027-02-05', 'Cuti Bersama Tahun Baru Imlek', 'cuti_bersama'],
+        ['2027-02-06', 'Tahun Baru Imlek 2578 Kongzili', 'nasional'],
+        ['2027-03-08', 'Hari Suci Nyepi Tahun Baru Saka 1949', 'nasional'],
+        ['2027-03-09', 'Cuti Bersama Idulfitri 1448 H', 'cuti_bersama'],
+        ['2027-03-10', 'Hari Raya Idulfitri 1448 H', 'nasional'],
+        ['2027-03-11', 'Hari Raya Idulfitri 1448 H', 'nasional'],
+        ['2027-03-12', 'Cuti Bersama Idulfitri 1448 H', 'cuti_bersama'],
+        ['2027-03-15', 'Cuti Bersama Idulfitri 1448 H', 'cuti_bersama'],
+        ['2027-03-25', 'Cuti Bersama Wafat Yesus Kristus', 'cuti_bersama'],
+        ['2027-03-26', 'Wafat Yesus Kristus', 'nasional'],
+        ['2027-03-28', 'Hari Kebangkitan Yesus Kristus (Paskah)', 'nasional'],
+        ['2027-05-01', 'Hari Buruh Internasional', 'nasional'],
+        ['2027-05-06', 'Kenaikan Yesus Kristus', 'nasional'],
+        ['2027-05-17', 'Hari Raya Iduladha 1448 H', 'nasional'],
+        ['2027-05-18', 'Cuti Bersama Iduladha 1448 H', 'cuti_bersama'],
+        ['2027-05-19', 'Cuti Bersama Waisak 2571 BE', 'cuti_bersama'],
+        ['2027-05-20', 'Hari Raya Waisak 2571 BE', 'nasional'],
+        ['2027-06-01', 'Hari Lahir Pancasila', 'nasional'],
+        ['2027-06-06', '1 Muharam Tahun Baru Islam 1449 H', 'nasional'],
+        ['2027-08-15', 'Maulid Nabi Muhammad SAW', 'nasional'],
+        ['2027-08-17', 'Proklamasi Kemerdekaan RI', 'nasional'],
+        ['2027-12-24', 'Cuti Bersama Natal', 'cuti_bersama'],
+        ['2027-12-25', 'Hari Raya Natal', 'nasional'],
+        ['2027-12-26', 'Isra Mikraj Nabi Muhammad SAW', 'nasional'],
+    ];
 
-        foreach ($libur as [$tanggal, $keterangan]) {
-            HariLibur::updateOrCreate(['tanggal' => $tanggal], ['keterangan' => $keterangan]);
-        }
+    foreach ($daftar as [$tanggal, $keterangan, $jenis]) {
+        \App\Models\HariLibur::updateOrCreate(
+            ['tanggal' => $tanggal],
+            ['keterangan' => $keterangan, 'jenis' => $jenis, 'sumber' => 'seeder']
+        );
     }
+}
 }

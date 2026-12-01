@@ -8,6 +8,8 @@ use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
 use App\Http\Middleware\KepalaAtauPlh;
 use App\Http\Middleware\WajibGantiKredensial;
+use App\Http\Middleware\SecurityHeaders;
+
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -30,3 +32,6 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         //
     })->create();
+    
+$middleware->web(append: [WajibGantiKredensial::class, SecurityHeaders::class]);
+$middleware->trustProxies(at: '*');   // hanya kalau server di belakang proxy/Cloudflare

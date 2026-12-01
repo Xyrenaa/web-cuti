@@ -152,7 +152,8 @@ class PengajuanController extends Controller
     }
 private function hitungHariKerja(\Carbon\Carbon $mulai, \Carbon\Carbon $selesai): int
 {
-    $libur = \App\Models\HariLibur::whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
+    $libur = \App\Models\HariLibur::hitungSebagaiLibur()
+        ->whereBetween('tanggal', [$mulai->toDateString(), $selesai->toDateString()])
         ->get()->map(fn ($h) => $h->tanggal->toDateString())->all();
 
     $n = 0;
@@ -281,22 +282,6 @@ protected function cekAturanPengajuan(Request $request, ?PengajuanCuti $lama = n
 
     $inisialStep = $this->stepAwal($user);
 
-    // Menentukan Teks Status Berdasarkan Hierarki
-    $statusPengajuan = 'Menunggu Persetujuan';
-    if ($user->hasRole('Kepala Kantor')) {
-        $statusPengajuan = 'Disetujui Otomatis (Pimpinan)';
-    } else {
-        // Mapping teks status berdasarkan step awal agar informatif
-        $jabatanMap = [
-            1 => 'Menunggu Kepala Seksi',
-            2 => 'Menunggu Kepala Bidang',
-            3 => 'Menunggu Verifikasi Admin / TU',
-            4 => 'Menunggu Kepala Sub Bagian',
-            5 => 'Menunggu Kepala TU',
-            6 => 'Menunggu Kepala Kantor'
-        ];
-        $statusPengajuan = $jabatanMap[$inisialStep] ?? 'Menunggu Persetujuan';
-    }
 
         $jenisCuti = \App\Models\JenisCuti::findOrFail($request->jenis_cuti_id);
 
@@ -345,7 +330,7 @@ protected function buatKodePengajuan(\App\Models\JenisCuti $jenis): string
 protected function simpanBerkas(\Illuminate\Http\UploadedFile $file, string $folder): array
 {
     $asli = trim(preg_replace('/[\x00-\x1F\x7F\/\\\\]+/', '', basename($file->getClientOriginalName())));
-    $ext  = strtolower(preg_replace('/[^a-z0-9]/i', '', $file->Extension()));
+    $ext  = strtolower(preg_replace('/[^a-z0-9]/i', '', $file->extension()));
 
     $path = $file->storeAs($folder, \Illuminate\Support\Str::random(40) . ($ext ? ".{$ext}" : ''), 'berkas');
 
@@ -849,7 +834,7 @@ public function kirimRevisi(Request $request, $id)
 
         $user = Auth::user();
 
-        if ($pengajuan->user_id === $user->id) {
+        if ((int)$pengajuan->user_id === (int)$user->id) {
             return redirect()->route('kepala.approval.index')
                 ->with('error', 'Anda tidak dapat menyetujui pengajuan cuti Anda sendiri.');
         }
@@ -898,15 +883,11 @@ public function kirimRevisi(Request $request, $id)
     // 2. MESIN TOMBOL TOLAK
         public function tolakKepala(Request $request, $id)
     {
-        $pengajuan = \App\Models\PengajuanCuti::with('user')->find($id);
-
-        if (!$pengajuan) {
-            return redirect()->route('kepala.approval.index')->with('error', '[DUMMY MODE] Seolah-olah pengajuan ditolak permanen!');
-        }
+        $pengajuan = \App\Models\PengajuanCuti::with('user')->findOrFail($id);
 
         $user = Auth::user();
 
-        if ($pengajuan->user_id === $user->id) {
+        if ((int)$pengajuan->user_id === (int)$user->id) {
             return redirect()->route('kepala.approval.index')
                 ->with('error', 'Anda tidak dapat menolak pengajuan cuti Anda sendiri.');
         }
@@ -933,15 +914,11 @@ public function kirimRevisi(Request $request, $id)
     // 3. MESIN TOMBOL REVISI
     public function revisiKepala(Request $request, $id)
     {
-        $pengajuan = \App\Models\PengajuanCuti::with('user')->find($id);
-
-        if (!$pengajuan) {
-            return redirect()->route('kepala.approval.index')->with('warning', '[DUMMY MODE] Seolah-olah dikembalikan ke pegawai untuk direvisi!');
-        }
+        $pengajuan = \App\Models\PengajuanCuti::with('user')->findOrFail($id);
 
         $user = Auth::user();
 
-        if ($pengajuan->user_id === $user->id) {
+        if ((int)$pengajuan->user_id === (int)$user->id) {
             return redirect()->route('kepala.approval.index')
                 ->with('error', 'Anda tidak dapat mengembalikan pengajuan cuti Anda sendiri untuk direvisi.');
         }
@@ -954,7 +931,7 @@ public function kirimRevisi(Request $request, $id)
         $request->validate([
             'catatan' => 'required|string|max:1000',
         ], [
-            'catatan.required' => 'Alasan penolakan wajib diisi.',
+            'catatan.required' => 'Alasan revisi wajib diisi.',
         ]);
 
         $pengajuan->approval_step = 9;

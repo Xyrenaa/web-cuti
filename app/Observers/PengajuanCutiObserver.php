@@ -25,6 +25,9 @@ class PengajuanCutiObserver
 
     public function created(PengajuanCuti $pengajuan): void
     {
+        if ($pengajuan->sumber === 'migrasi') {
+    return;   // data historis: tanpa riwayat persetujuan, tanpa notifikasi
+}
         if ($pengajuan->sumber !== 'migrasi') {
     \App\Models\PengajuanCutiRiwayat::create([
         'pengajuan_cuti_id' => $pengajuan->id,

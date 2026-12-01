@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
         RoleSeeder::class,
         JenisCutiSeeder::class,
         SuperadminSeeder::class,
+        HariLiburSeeder::class,
        ]);
     }
 }

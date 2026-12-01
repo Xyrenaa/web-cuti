@@ -61,6 +61,7 @@
                     ['label' => 'Plh',          'route' => 'superadmin.plh.index',       'aktif' => 'superadmin.plh.*'],
                     ['label' => 'Plt',          'route' => 'superadmin.penugasan.index', 'aktif' => 'superadmin.penugasan.*'],
                     ['label' => 'Aturan Cuti',  'route' => 'superadmin.aturan-cuti.index', 'aktif' => 'superadmin.aturan-cuti.*'],
+                    ['label' => 'Hari Libur', 'route' => 'superadmin.hari-libur.index', 'aktif' => 'superadmin.hari-libur.*'],
                 ];
             @endphp
 

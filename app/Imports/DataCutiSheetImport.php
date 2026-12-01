@@ -2,19 +2,15 @@
 
 namespace App\Imports;
 
-use App\Models\User;
-use App\Models\PengajuanCuti;
-use App\Models\JenisCuti;
-use Maatwebsite\Excel\Concerns\ToModel;
-use Maatwebsite\Excel\Concerns\WithHeadingRow;
-use Maatwebsite\Excel\Concerns\WithBatchInserts;
-use Maatwebsite\Excel\Concerns\WithChunkReading;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
+use App\Models\{JenisCuti, PengajuanCuti, SaldoCutiTahunan, User};
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Maatwebsite\Excel\Concerns\{ToCollection, WithHeadingRow};
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 
-class DataCutiSheetImport implements ToModel, WithHeadingRow, WithBatchInserts, WithChunkReading
+class DataCutiSheetImport implements ToCollection, WithHeadingRow
 {
     private const ALIAS_JENIS = [
         'cuti tahunan'               => 'Cuti Tahunan',
@@ -35,68 +31,150 @@ class DataCutiSheetImport implements ToModel, WithHeadingRow, WithBatchInserts, 
         'juli' => 7, 'agustus' => 8, 'september' => 9, 'oktober' => 10, 'november' => 11, 'desember' => 12,
     ];
 
-    public function model(array $row)
+    /** Dibaca controller setelah import selesai. */
+    public array $laporan = [
+        'total' => 0, 'baru' => 0, 'sudah_ada' => 0, 'bermasalah' => 0,
+        'masalah' => [],   // [['baris' => int, 'pesan' => string], ...] maksimal 200
+        'dampak'  => [],   // [user_id => ['nama' => string, 'hari' => int]]
+    ];
+
+    public function __construct(private bool $simpan = false) {}
+
+    public function collection(Collection $rows): void
     {
-        $nama       = trim((string) ($row['nama'] ?? ''));
-        $jenisExcel = trim((string) ($row['jenis'] ?? ''));
-        $kodeExcel  = trim((string) ($row['kode'] ?? 'MIGRASI'));
+        $tahunTutup  = SaldoCutiTahunan::query()->distinct()->pluck('tahun')->flip();
+        $semuaJenis  = JenisCuti::all()->keyBy(fn ($j) => mb_strtolower($j->nama_cuti));
+        $kodeDipakai = PengajuanCuti::pluck('kode_pengajuan')->flip()->all();
 
-        if ($nama === '' || $jenisExcel === '') return null;
+        $kunciAda = [];
+        PengajuanCuti::get(['user_id', 'jenis_cuti_id', 'tanggal_mulai', 'tanggal_selesai'])
+            ->each(function ($p) use (&$kunciAda) {
+                $kunciAda[implode('|', [
+                    $p->user_id, $p->jenis_cuti_id,
+                    Carbon::parse($p->tanggal_mulai)->toDateString(),
+                    Carbon::parse($p->tanggal_selesai)->toDateString(),
+                ])] = true;
+            });
 
-        $user = $this->cariUser($nama);
-        if (!$user) {
-            Log::warning("[Import cuti] Pegawai '{$nama}' tidak ditemukan/ambigu. Baris {$kodeExcel} dilewati.");
-            return null;
+        $tahunIni = (int) now()->year;
+        $baruBaris = [];
+
+        foreach ($rows as $i => $row) {
+            $no         = $i + 2;   // nomor baris di Excel (baris 1 = judul)
+            $nama       = trim((string) ($row['nama'] ?? ''));
+            $jenisExcel = trim((string) ($row['jenis'] ?? ''));
+            $kodeExcel  = trim((string) ($row['kode'] ?? ''));
+
+            if ($nama === '' && $jenisExcel === '') continue;   // baris kosong
+            $this->laporan['total']++;
+
+            if ($nama === '' || $jenisExcel === '') {
+                $this->masalah($no, 'kolom NAMA atau JENIS kosong');
+                continue;
+            }
+
+            $user = $this->cariUser($nama, $row['nip'] ?? null);
+            if (! $user) {
+                $this->masalah($no, "pegawai '{$nama}' tidak ditemukan, atau namanya cocok dengan lebih dari satu orang (isi kolom NIP untuk memastikan)");
+                continue;
+            }
+
+            $namaJenis = self::ALIAS_JENIS[mb_strtolower($jenisExcel)] ?? $jenisExcel;
+            $jenis     = $semuaJenis[mb_strtolower($namaJenis)] ?? null;
+            if (! $jenis) {
+                $this->masalah($no, "jenis cuti '{$jenisExcel}' tidak dikenal");
+                continue;
+            }
+
+            $mulai   = $this->parseTanggal($row['mulai'] ?? null);
+            $selesai = $this->parseTanggal($row['selesai'] ?? null) ?? $mulai;
+            if (! $mulai) {
+                $this->masalah($no, 'tanggal MULAI kosong atau tidak terbaca');
+                continue;
+            }
+            if ($selesai < $mulai) {
+                $this->masalah($no, 'tanggal SELESAI lebih awal dari tanggal MULAI');
+                continue;
+            }
+
+            $tahun = (int) substr($mulai, 0, 4);
+            if (isset($tahunTutup[$tahun])) {
+                $this->masalah($no, "tahun {$tahun} sudah ditutup, riwayatnya tidak boleh ditambah lagi");
+                continue;
+            }
+
+            $kunci = implode('|', [$user->id, $jenis->id, $mulai, $selesai]);
+            if (isset($kunciAda[$kunci])) {
+                $this->laporan['sudah_ada']++;
+                continue;
+            }
+            $kunciAda[$kunci] = true;
+
+            $isCancel = strtoupper($kodeExcel) === 'CANCEL';
+            $kode     = $kodeExcel;
+            if ($isCancel || $kode === '' || strtoupper($kode) === 'MIGRASI' || isset($kodeDipakai[$kode])) {
+                do {
+                    $kode = ($isCancel ? 'CANCEL-' : 'MIG-') . Str::upper(Str::random(6));
+                } while (isset($kodeDipakai[$kode]));
+            }
+            $kodeDipakai[$kode] = true;
+
+            $durasi           = is_numeric($row['lama'] ?? null) ? (int) $row['lama'] : 0;   // "-" => 0
+            $tanggalPengajuan = $this->parseWaktu($row['tanggal'] ?? null) ?? ($mulai . ' 00:00:00');
+
+            $baruBaris[] = [
+                'atribut' => [
+                    'kode_pengajuan'  => $kode,
+                    'user_id'         => $user->id,
+                    'jenis_cuti_id'   => $jenis->id,
+                    'tanggal_mulai'   => $mulai,
+                    'tanggal_selesai' => $selesai,
+                    'durasi_hari'     => $durasi,
+                    'alasan'          => 'Migrasi rekap manual historis',
+                    'sumber'          => 'migrasi',
+                    'approval_step'   => $isCancel ? 10 : 8,
+                ],
+                'waktu' => $tanggalPengajuan,
+            ];
+            $this->laporan['baru']++;
+
+            // Dampak ke saldo tahun berjalan (dipakai untuk catatan koreksi di halaman laporan)
+            if (! $isCancel && $jenis->mengurangi_kuota && $tahun === $tahunIni && $durasi > 0) {
+                $this->laporan['dampak'][$user->id]['nama'] = $user->name;
+                $this->laporan['dampak'][$user->id]['hari'] = ($this->laporan['dampak'][$user->id]['hari'] ?? 0) + $durasi;
+            }
         }
 
-        $namaJenis = self::ALIAS_JENIS[mb_strtolower($jenisExcel)] ?? $jenisExcel;
-        $jenis     = JenisCuti::where('nama_cuti', $namaJenis)->first();
-        if (!$jenis) {
-            Log::warning("[Import cuti] Jenis '{$jenisExcel}' tidak dikenal. Baris {$kodeExcel} dilewati.");
-            return null;
+        if ($this->simpan && $baruBaris) {
+            DB::transaction(function () use ($baruBaris) {
+                // withoutEvents: data historis tidak boleh memicu notifikasi atau riwayat persetujuan
+                PengajuanCuti::withoutEvents(function () use ($baruBaris) {
+                    foreach ($baruBaris as $b) {
+                        $p = new PengajuanCuti($b['atribut']);
+                        $p->created_at = $b['waktu'];
+                        $p->updated_at = $b['waktu'];
+                        $p->save();
+                    }
+                });
+            });
         }
-
-        $mulai   = $this->parseTanggal($row['mulai'] ?? null);
-        $selesai = $this->parseTanggal($row['selesai'] ?? null) ?? $mulai;
-        if (!$mulai) {
-            Log::warning("[Import cuti] Tanggal mulai tidak terbaca. Baris {$kodeExcel} dilewati.");
-            return null;
-        }
-
-        // Aman diupload berulang: riwayat yang sama tidak akan dobel.
-        $sudahAda = PengajuanCuti::where('user_id', $user->id)
-            ->where('jenis_cuti_id', $jenis->id)
-            ->where('tanggal_mulai', $mulai)
-            ->where('tanggal_selesai', $selesai)
-            ->exists();
-        if ($sudahAda) return null;
-
-        $isCancel = strtoupper($kodeExcel) === 'CANCEL';
-        $kodeFix  = $isCancel ? 'CANCEL-' . Str::upper(Str::random(5)) : $kodeExcel;
-
-        // Tanggal pengajuan asli dari Excel; kalau gagal dibaca, pakai tanggal mulai (bukan now()).
-        $tanggalPengajuan = $this->parseWaktu($row['tanggal'] ?? null) ?? ($mulai . ' 00:00:00');
-
-        $pengajuan = new PengajuanCuti([
-            'kode_pengajuan'   => $kodeFix,
-            'user_id'          => $user->id,
-            'jenis_cuti_id'    => $jenis->id,
-            'tanggal_mulai'    => $mulai,
-            'tanggal_selesai'  => $selesai,
-            // LAMA berisi "-" untuk Cuti Besar => 0 (sama seperti perilaku lama)
-            'durasi_hari'      => is_numeric($row['lama'] ?? null) ? (int) $row['lama'] : 0,
-            'alasan'           => 'Migrasi rekap manual historis',
-            'sumber'           => 'migrasi',
-            'approval_step'    => $isCancel ? 10 : 8,
-        ]);
-        $pengajuan->created_at = $tanggalPengajuan;
-        $pengajuan->updated_at = $tanggalPengajuan;
-
-        return $pengajuan;
     }
 
-    private function cariUser(string $nama): ?User
+    private function masalah(int $baris, string $pesan): void
     {
+        $this->laporan['bermasalah']++;
+        if (count($this->laporan['masalah']) < 200) {
+            $this->laporan['masalah'][] = ['baris' => $baris, 'pesan' => $pesan];
+        }
+    }
+
+    private function cariUser(string $nama, $nip = null): ?User
+    {
+        // NIP (kalau kolomnya diisi sebagai TEKS) paling pasti. Angka murni tidak dipercaya karena bisa terpotong.
+        if (is_string($nip) && trim($nip) !== '') {
+            return User::where('nip', User::bersihkanNip($nip))->first();
+        }
+
         $kunci = strtoupper($nama);
         if (isset(self::ALIAS_NAMA_KE_NIP[$kunci])) {
             return User::where('nip', self::ALIAS_NAMA_KE_NIP[$kunci])->first();
@@ -149,7 +227,4 @@ class DataCutiSheetImport implements ToModel, WithHeadingRow, WithBatchInserts, 
         $tgl = $this->parseTanggal($v);
         return $tgl ? $tgl . ' 00:00:00' : null;
     }
-
-    public function batchSize(): int { return 100; }
-    public function chunkSize(): int { return 100; }
 }

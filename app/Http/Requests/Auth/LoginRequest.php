@@ -79,9 +79,15 @@ class LoginRequest extends FormRequest
                 'captcha' => 'Angka captcha salah atau sudah kedaluwarsa. Silakan coba dengan gambar yang baru.',
             ]);
         }
+        $kunciIp = 'login-ip:' . $this->ip();
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($kunciIp, 20)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'nip' => 'Terlalu banyak percobaan dari jaringan Anda. Coba lagi dalam beberapa menit.',
+            ]);
+        }
 
         if (! Auth::attempt($this->only('nip', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($this->throttleKey());\Illuminate\Support\Facades\RateLimiter::hit($kunciIp, 300);
 
             throw ValidationException::withMessages([
                 'nip' => trans('auth.failed'),

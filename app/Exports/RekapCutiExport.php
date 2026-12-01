@@ -16,20 +16,21 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
     protected int $tahun;
     protected ?int $bulan;
     protected int $no = 0;
+    protected int $jumlahBaris = 0;
 
     public function __construct(
-        ?string $search = null,
-        ?int $divisiId = null,
-        ?int $subBagianId = null,
-        ?int $jenisCutiId = null,
-        ?int $tahun = null,
-        ?int $bulan = null
+        $search = null,
+        $divisiId = null,
+        $subBagianId = null,
+        $jenisCutiId = null,
+        $tahun = null,
+        $bulan = null,
     ) {
         $this->search = $search;
         $this->divisiId = $divisiId;
         $this->subBagianId = $subBagianId;
         $this->jenisCutiId = $jenisCutiId;
-        $this->tahun = $tahun ?? (int) date('Y');
+        $this->tahun = (int) ($tahun ?: now()->year);
         $this->bulan = $bulan;
     }
 

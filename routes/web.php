@@ -56,9 +56,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/pengajuan', [PengajuanController::class, 'store'])->name('pengajuan.store');
 
     Route::get('/riwayat-pengajuan', [PengajuanController::class, 'riwayat'])->name('pengajuan.riwayat');
-    Route::get('/pengajuan/{id}', [PengajuanController::class, 'show'])->name('pengajuan.show');
-    Route::get('/pengajuan/detail/{id}', [PengajuanController::class, 'show'])->name('pegawai.detail');
-    Route::post('/pengajuan/{id}/batal', [PengajuanController::class, 'batal'])->name('pengajuan.batal');
+    Route::get('/pengajuan/{id}', [PengajuanController::class, 'show'])->whereNumber('id')->name('pengajuan.show');
+    Route::get('/pengajuan/detail/{id}', [PengajuanController::class, 'show'])->whereNumber('id')->name('pegawai.detail');
+    Route::post('/pengajuan/{id}/batal', [PengajuanController::class, 'batal'])->whereNumber('id')->name('pengajuan.batal');
     Route::get('/pengajuan/{id}/revisi', [PengajuanController::class, 'formRevisi'])->whereNumber('id')->name('pengajuan.revisi.form');
     Route::put('/pengajuan/{id}/revisi', [PengajuanController::class, 'kirimRevisi'])->whereNumber('id')->name('pengajuan.revisi.kirim');
     Route::get('/berkas/{pengajuan}/{jenis}/{index?}', [PengajuanController::class, 'unduhBerkas'])
@@ -83,9 +83,11 @@ Route::middleware('auth')->get('/api/sub-bagian/{bagian_id}', function ($bagian_
 
 
 // ROUTE ADMIN (Wajib login)
-Route::middleware(['auth', 'verified', 'role:Admin Kepegawaian'])->group(function () {
-    Route::get('/admin/migrasi-data', [MigrasiDataController::class, 'index'])->name('admin.migrasi.index');
-    Route::post('/admin/migrasi-data/rekap', [MigrasiDataController::class, 'importRekap'])->name('admin.migrasi.rekap');
+    Route::middleware(['auth', 'verified', 'role:Admin Kepegawaian'])->group(function () {
+    Route::get('/admin/migrasi-data', [MigrasiDataController::class, 'index'])
+        ->middleware('password.confirm')->name('admin.migrasi.index');
+    Route::post('/admin/migrasi-data/rekap', [MigrasiDataController::class, 'importRekap'])
+    ->middleware('password.confirm')->name('admin.migrasi.rekap');
     Route::get('/admin/dashboard', [PengajuanController::class, 'dashboardAdmin'])->name('admin.dashboard');
 
     Route::get('/admin/approval', [PengajuanController::class, 'indexApproval'])->name('admin.approval.index');
@@ -138,6 +140,11 @@ Route::middleware(['auth', 'verified', 'role:Superadmin'])->prefix('superadmin')
     // Aturan cuti (jatah dasar & batas sisa dibawa)
     Route::get('/aturan-cuti', [SuperadminAturanCutiController::class, 'index'])->name('aturan-cuti.index');
     Route::put('/aturan-cuti', [SuperadminAturanCutiController::class, 'update'])->name('aturan-cuti.update');
+    //Hari libur nasional & cuti bersama
+    Route::get('/hari-libur', [SuperadminHariLiburController::class, 'index'])->name('hari-libur.index');
+    Route::post('/hari-libur', [SuperadminHariLiburController::class, 'store'])->name('hari-libur.store');
+    Route::delete('/hari-libur/{id}', [SuperadminHariLiburController::class, 'destroy'])->whereNumber('id')->name('hari-libur.destroy');
+    Route::post('/hari-libur/sinkron', [SuperadminHariLiburController::class, 'sinkron'])->middleware('throttle:3,1')->name('hari-libur.sinkron');
 });
 
 // ==========================================
