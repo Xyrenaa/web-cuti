@@ -96,7 +96,7 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
 
     public function map($user): array
     {
-        $s = User::saldoDari($user, (int) ($user->terpakai_tahun ?? 0), (bool) $user->punya_cuti_besar);
+        $s = User::saldoDari($user, (int) ($user->terpakai_tahun ?? 0), (bool) $user->punya_cuti_besar, $this->tahun);
 
         return [
             ++$this->no,

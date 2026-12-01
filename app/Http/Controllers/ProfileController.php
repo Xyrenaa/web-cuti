@@ -39,22 +39,38 @@ class ProfileController extends Controller
         }
 
         if ($request->filled('cropped_avatar')) {
-            // Ambil string Base64
-            $image_parts = explode(";base64,", $request->cropped_avatar);
-            $image_type_aux = explode("image/", $image_parts[0]);
-            $image_type = $image_type_aux[1];
-            $image_base64 = base64_decode($image_parts[1]);
-            
-            // Beri nama unik
-            $fileName = $user->id . '_avatar_' . time() . '.' . $image_type;
-            
-            // Simpan gambar ke folder storage/app/public/avatars
-            \Illuminate\Support\Facades\Storage::disk('public')->put('avatars/' . $fileName, $image_base64);
-            
-            // Simpan nama file ke database
-            $user->avatar = $fileName;
-        }
+    $mentah = (string) $request->cropped_avatar;
 
+    if (! preg_match('#^data:image/(png|jpeg|webp);base64,#', $mentah, $m)) {
+        return back()->withErrors(['cropped_avatar' => 'Format foto tidak valid.']);
+    }
+
+    $biner = base64_decode(substr($mentah, strlen($m[0])), true);
+    if ($biner === false || strlen($biner) > 2 * 1024 * 1024) {
+        return back()->withErrors(['cropped_avatar' => 'Foto tidak valid atau lebih dari 2 MB.']);
+    }
+
+    // Tipe ditentukan dari ISI file, bukan dari teks kiriman klien
+    $info = @getimagesizefromstring($biner);
+    $ekstensi = match ($info[2] ?? null) {
+        IMAGETYPE_PNG  => 'png',
+        IMAGETYPE_JPEG => 'jpg',
+        IMAGETYPE_WEBP => 'webp',
+        default        => null,
+    };
+    if (! $ekstensi) {
+        return back()->withErrors(['cropped_avatar' => 'File bukan gambar yang valid.']);
+    }
+
+    $disk = \Illuminate\Support\Facades\Storage::disk('public');
+    $namaFile = $user->id . '_avatar_' . \Illuminate\Support\Str::random(20) . '.' . $ekstensi;
+    $disk->put('avatars/' . $namaFile, $biner);
+
+    if ($user->avatar) {
+        $disk->delete('avatars/' . $user->avatar);   // jangan numpuk file lama
+    }
+    $user->avatar = $namaFile;
+}
         // Simpan semua perubahan ke database (sekarang $user sudah dikenali!)
         $user->save();
 
