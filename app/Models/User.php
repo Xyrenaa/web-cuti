@@ -216,6 +216,11 @@ public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBe
     {
         return $query->whereDoesntHave('roles', fn ($r) => $r->where('name', 'Superadmin'));
     }
+    public function scopeBisaJadiPengganti($query)
+        {
+            return $query->bukanSuperadmin()
+                ->whereDoesntHave('roles', fn ($r) => $r->where('name', 'Admin Kepegawaian'));
+        }
 
     /**
      * Identitas jabatan kepala milik user ini: [role, bagian_bidang_id, sub_bagian_seksi_id].

@@ -15,7 +15,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Superadmin: koreksi data akun pegawai (nama, NIP, email, password, unit kerja).
- * ROLE sengaja tidak bisa diubah dari sini.
+ * Role hanya diubah lewat ubahJabatan().
  */
 class SuperadminPegawaiController extends Controller
 {

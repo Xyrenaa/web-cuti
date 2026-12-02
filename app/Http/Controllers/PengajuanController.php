@@ -802,12 +802,6 @@ public function kirimRevisi(Request $request, $id)
             'surat_cuti_final_nama' => $berkas['nama'],
             'surat_cuti_final_at'   => now(),
         ]);
-        $pengajuan->loadMissing('user')->user->notify(new StatusCutiNotification(
-            'Surat Cuti Tersedia',
-            "Surat cuti untuk pengajuan {$pengajuan->kode_pengajuan} sudah diunggah Admin Kepegawaian dan dapat diunduh.",
-            ['tipe' => 'status', 'kode_pengajuan' => $pengajuan->kode_pengajuan,
-            'pengajuan_id' => $pengajuan->id, 'url' => route('pegawai.detail', $pengajuan->id)]
-        ));
 
         if ($lama) {
             foreach (['berkas', 'public'] as $disk) {

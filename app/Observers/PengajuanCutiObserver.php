@@ -23,24 +23,19 @@ class PengajuanCutiObserver
         10 => 'Dibatalkan',
     ];
 
-    public function created(PengajuanCuti $pengajuan): void
-    {
-        if ($pengajuan->sumber === 'migrasi') {
-    return;   // data historis: tanpa riwayat persetujuan, tanpa notifikasi
-}
-        if ($pengajuan->sumber !== 'migrasi') {
-    $override = request()->attributes->get('override_alasan');
+   public function created(PengajuanCuti $pengajuan): void
+{
+    if ($pengajuan->sumber === 'migrasi') {
+        return;   // data historis: tanpa riwayat persetujuan, tanpa notifikasi
+    }
 
     \App\Models\PengajuanCutiRiwayat::create([
         'pengajuan_cuti_id' => $pengajuan->id,
-        'step_dari'         => $stepLama,
-        'step_ke'           => $stepBaru,
+        'step_dari'         => null,
+        'step_ke'           => (int) $pengajuan->approval_step,
         'oleh_user_id'      => Auth::id(),
-        'peran'             => $override ? 'Superadmin (override)' : $this->label($stepLama),
-        'catatan'           => $override ?: (in_array($stepBaru, [0, 9], true) ? $pengajuan->catatan_penolakan : null),
+        'peran'             => 'Pemohon',
     ]);
-}
-
         $pengajuan->user?->notify(new StatusCutiNotification(
             'Pengajuan Cuti Terkirim',
             "Pengajuan {$pengajuan->kode_pengajuan} berhasil dikirim dan kini menunggu {$this->label($pengajuan->approval_step)}.",
@@ -95,16 +90,18 @@ class PengajuanCutiObserver
         $stepLama = (int) $pengajuan->getOriginal('approval_step');
         $stepBaru = (int) $pengajuan->approval_step;
 
-        if ($pengajuan->sumber !== 'migrasi') {
-    \App\Models\PengajuanCutiRiwayat::create([
-        'pengajuan_cuti_id' => $pengajuan->id,
-        'step_dari'         => $stepLama,
-        'step_ke'           => $stepBaru,
-        'oleh_user_id'      => Auth::id(),
-        'peran'             => $this->label($stepLama),
-        'catatan'           => in_array($stepBaru, [0, 9], true) ? $pengajuan->catatan_penolakan : null,
-    ]);
-}
+       $override = request()->attributes->get('override_alasan');
+
+            if ($pengajuan->sumber !== 'migrasi') {
+                \App\Models\PengajuanCutiRiwayat::create([
+                    'pengajuan_cuti_id' => $pengajuan->id,
+                    'step_dari'         => $stepLama,
+                    'step_ke'           => $stepBaru,
+                    'oleh_user_id'      => Auth::id(),
+                    'peran'             => $override ? 'Superadmin (override)' : $this->label($stepLama),
+                    'catatan'           => $override ?: (in_array($stepBaru, [0, 9], true) ? $pengajuan->catatan_penolakan : null),
+                ]);
+            }
 
         $this->kabariPemohon($pengajuan, $stepLama, $stepBaru);
         $this->kabariMejaTujuan($pengajuan);
