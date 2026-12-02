@@ -3,11 +3,14 @@
 namespace App\Exports;
 
 use App\Models\User;
-use Maatwebsite\Excel\Concerns\FromCollection;
-use Maatwebsite\Excel\Concerns\WithHeadings;
-use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\{FromCollection, WithHeadings, WithMapping, WithCustomStartCell,
+    WithStyles, WithColumnWidths, WithTitle, WithEvents, WithCustomValueBinder};
+use Maatwebsite\Excel\Events\AfterSheet;
+use PhpOffice\PhpSpreadsheet\Cell\{Cell, DataType, DefaultValueBinder};
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
+class RekapCutiExport extends DefaultValueBinder implements FromCollection, WithHeadings, WithMapping,
+    WithCustomStartCell, WithStyles, WithColumnWidths, WithTitle, WithEvents, WithCustomValueBinder
 {
     protected ?string $search;
     protected ?int $divisiId;
@@ -17,6 +20,8 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
     protected ?int $bulan;
     protected int $no = 0;
     protected int $jumlahBaris = 0;
+    protected const KOLOM_AKHIR = 'M';
+    protected const BARIS_HEADER = 6;
 
     public function __construct(
         $search = null,
@@ -46,6 +51,58 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
                 $q->where('jenis_cuti_id', $this->jenisCutiId);
             }
         };
+    }
+    public function bindValue(Cell $cell, $value): bool
+    {
+        if (in_array($cell->getColumn(), ['B', 'C', 'D'], true) && $cell->getRow() > self::BARIS_HEADER) {
+            $cell->setValueExplicit((string) $value, DataType::TYPE_STRING);   // juga menetralkan injeksi rumus (=, +, @)
+            return true;
+        }
+        return parent::bindValue($cell, $value);
+    }
+
+    public function startCell(): string { return 'A' . self::BARIS_HEADER; }
+    public function title(): string { return 'Rekap Cuti ' . $this->tahun; }
+
+    public function columnWidths(): array
+    {
+        return ['A'=>6,'B'=>34,'C'=>22,'D'=>38,'E'=>13,'F'=>13,'G'=>13,'H'=>13,'I'=>13,'J'=>13,'K'=>12,'L'=>13,'M'=>12];
+    }
+
+    public function styles(Worksheet $sheet)
+    {
+        $sheet->getStyle('A6:M6')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '1E40AF']],   // samakan dengan warna header tabel di web
+            'alignment' => ['horizontal' => 'center', 'vertical' => 'center', 'wrapText' => true],
+        ]);
+        $sheet->getRowDimension(6)->setRowHeight(40);
+        return [];
+    }
+
+    public function registerEvents(): array
+    {
+        return [AfterSheet::class => function (AfterSheet $e) {
+            $s = $e->sheet->getDelegate();
+            $akhir = max(7, 6 + $this->jumlahBaris);
+
+            $periode = 'Tahun ' . $this->tahun . ($this->bulan ? ', bulan ' . $this->bulan : '');
+            $s->mergeCells('A1:M1'); $s->setCellValue('A1', 'REKAP CUTI PEGAWAI - PELITA');
+            $s->mergeCells('A2:M2'); $s->setCellValue('A2', 'Periode: ' . $periode);
+            $s->mergeCells('A3:M3'); $s->setCellValue('A3', 'Tanggal export: ' . now()->translatedFormat('d F Y, H:i') . ' WIB');
+            $s->mergeCells('A4:M4'); $s->setCellValue('A4', 'Diekspor oleh: ' . (auth()->user()->name ?? '-'));
+            $s->getStyle('A1')->applyFromArray(['font' => ['bold' => true, 'size' => 14]]);
+
+            $s->getStyle("A6:M{$akhir}")->getBorders()->getAllBorders()->setBorderStyle('thin');
+            $s->getStyle("E7:M{$akhir}")->getAlignment()->setHorizontal('center');
+            $s->getStyle("A7:A{$akhir}")->getAlignment()->setHorizontal('center');
+            $s->freezePane('A7');
+            $s->setAutoFilter("A6:M{$akhir}");
+
+            $s->getPageSetup()->setOrientation('landscape');
+            $s->getPageSetup()->setFitToWidth(1)->setFitToHeight(0);
+            $s->getSheetProperties()->getPageSetupProperties()->setFitToPage(true);
+        }];
     }
 
     public function collection()
@@ -82,7 +139,9 @@ class RekapCutiExport implements FromCollection, WithHeadings, WithMapping
               ->whereHas('jenisCuti', fn ($j) => $j->where('hanguskan_jatah_berjalan', true));
         }]);
 
-        return $query->orderBy('name')->get();
+        $hasil = $query->orderBy('name')->get();
+        $this->jumlahBaris = $hasil->count();
+        return $hasil;
     }
 
     public function headings(): array

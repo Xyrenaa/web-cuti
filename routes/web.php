@@ -12,6 +12,7 @@ use App\Http\Controllers\DashboardKepalaController;
 use App\Http\Controllers\MigrasiDataController;
 use App\Http\Controllers\SuperadminPlhController;
 use App\Http\Controllers\SuperadminAturanCutiController;
+use App\Http\Controllers\SuperadminPengajuanController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -145,6 +146,10 @@ Route::middleware(['auth', 'verified', 'role:Superadmin'])->prefix('superadmin')
     Route::post('/hari-libur', [SuperadminHariLiburController::class, 'store'])->name('hari-libur.store');
     Route::delete('/hari-libur/{id}', [SuperadminHariLiburController::class, 'destroy'])->whereNumber('id')->name('hari-libur.destroy');
     Route::post('/hari-libur/sinkron', [SuperadminHariLiburController::class, 'sinkron'])->middleware('throttle:3,1')->name('hari-libur.sinkron');
+    //Monitoring cuti pegawai
+    Route::get('/pengajuan', [SuperadminPengajuanController::class, 'index'])->name('pengajuan.index');
+    Route::get('/pengajuan/{id}', [SuperadminPengajuanController::class, 'show'])->whereNumber('id')->name('pengajuan.show');
+    Route::post('/pengajuan/{id}/override', [SuperadminPengajuanController::class, 'override'])->whereNumber('id')->name('pengajuan.override');
 });
 
 // ==========================================

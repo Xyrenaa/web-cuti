@@ -47,8 +47,6 @@ class SuperadminPegawaiController extends Controller
         return view('superadmin.pegawai.index', compact('pegawais', 'bagians', 'roles', 'menjabat'));
     }
 
-        /** Password awal yang sama dengan import Excel Admin; wajib diganti lewat pop-up login pertama. */
-    private const PASSWORD_AWAL = 'password123';
 
     public function create()
     {
@@ -92,7 +90,7 @@ class SuperadminPegawaiController extends Controller
                 'name'                   => $data['name'],
                 'nip'                    => $data['nip'],
                 'email'                  => $emailSementara,
-                'password'               => self::PASSWORD_AWAL, // di-hash otomatis oleh cast 'hashed'
+                'password'               => user::PASSWORD_AWAL, // di-hash otomatis oleh cast 'hashed'
                 'bagian_bidang_id'       => $data['bagian_bidang_id'],
                 'sub_bagian_seksi_id'    => $data['sub_bagian_seksi_id'],
                 'jatah_cuti'             => \App\Services\AturanCuti::jatahDasar(),
@@ -112,7 +110,7 @@ class SuperadminPegawaiController extends Controller
 
         return redirect()->route('superadmin.pegawai.index')->with(
             'success',
-            "Pegawai {$pegawai->name} berhasil ditambahkan. Login dengan NIP {$pegawai->nip} dan kata sandi " . self::PASSWORD_AWAL
+            "Pegawai {$pegawai->name} berhasil ditambahkan. Login dengan NIP {$pegawai->nip} dan kata sandi " . user::PASSWORD_AWAL
             . '. Saat login pertama, pegawai diminta mengisi email aktif dan mengganti kata sandi.'
         );
     }

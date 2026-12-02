@@ -62,6 +62,7 @@
                     ['label' => 'Plt',          'route' => 'superadmin.penugasan.index', 'aktif' => 'superadmin.penugasan.*'],
                     ['label' => 'Aturan Cuti',  'route' => 'superadmin.aturan-cuti.index', 'aktif' => 'superadmin.aturan-cuti.*'],
                     ['label' => 'Hari Libur', 'route' => 'superadmin.hari-libur.index', 'aktif' => 'superadmin.hari-libur.*'],
+                    ['label' => 'Pengajuan', 'route' => 'superadmin.pengajuan.index', 'aktif' => 'superadmin.pengajuan.*'],
                 ];
             @endphp
 

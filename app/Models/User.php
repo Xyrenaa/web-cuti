@@ -47,6 +47,12 @@ class User extends Authenticatable
         'Kepala Sub-Bagian',
         'Kepala Seksi',
     ];
+    public const PASSWORD_AWAL = 'password123';
+
+        public static function buatPasswordAwal(): string
+        {
+            return self::PASSWORD_AWAL;
+        }
 
     /**
      * Apakah akun ini harus melewati pop-up konfirmasi email & ganti password awal?
@@ -277,6 +283,7 @@ public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBe
         'jatah_cuti',
         'status_kepegawaian',
         'wajib_ganti_kredensial',
+        'telepon',
     ];
     public const STRUKTUR_ORGANISASI = [
         'Bagian Tata Usaha' => [
@@ -314,7 +321,6 @@ public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBe
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'wajib_ganti_kredensial' => 'boolean',
-            'telepon' => 'encrypted',
         ];
     }
 

@@ -87,7 +87,8 @@ class LoginRequest extends FormRequest
         }
 
         if (! Auth::attempt($this->only('nip', 'password'), $this->boolean('remember'))) {
-            RateLimiter::hit($this->throttleKey());\Illuminate\Support\Facades\RateLimiter::hit($kunciIp, 300);
+            RateLimiter::hit($this->throttleKey());
+            RateLimiter::hit($kunciIp, 300);
 
             throw ValidationException::withMessages([
                 'nip' => trans('auth.failed'),

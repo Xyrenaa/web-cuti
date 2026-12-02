@@ -29,12 +29,15 @@ class PengajuanCutiObserver
     return;   // data historis: tanpa riwayat persetujuan, tanpa notifikasi
 }
         if ($pengajuan->sumber !== 'migrasi') {
+    $override = request()->attributes->get('override_alasan');
+
     \App\Models\PengajuanCutiRiwayat::create([
         'pengajuan_cuti_id' => $pengajuan->id,
-        'step_dari'         => null,
-        'step_ke'           => (int) $pengajuan->approval_step,
+        'step_dari'         => $stepLama,
+        'step_ke'           => $stepBaru,
         'oleh_user_id'      => Auth::id(),
-        'peran'             => 'Pemohon',
+        'peran'             => $override ? 'Superadmin (override)' : $this->label($stepLama),
+        'catatan'           => $override ?: (in_array($stepBaru, [0, 9], true) ? $pengajuan->catatan_penolakan : null),
     ]);
 }
 
