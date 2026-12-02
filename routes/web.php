@@ -122,6 +122,8 @@ Route::middleware(['auth', 'verified', 'role:Superadmin'])->prefix('superadmin')
     Route::get('/pegawai/{id}/edit', [SuperadminPegawaiController::class, 'edit'])->whereNumber('id')->name('pegawai.edit');
     Route::put('/pegawai/{id}', [SuperadminPegawaiController::class, 'update'])->whereNumber('id')->name('pegawai.update');
     Route::put('/pegawai/{id}/password', [SuperadminPegawaiController::class, 'resetPassword'])->whereNumber('id')->name('pegawai.password');
+    Route::post('/pegawai/{id}/jabatan', [SuperadminPegawaiController::class, 'ubahJabatan'])
+    ->whereNumber('id')->name('pegawai.jabatan');
     Route::get('/pegawai/tambah', [SuperadminPegawaiController::class, 'create'])->name('pegawai.create');
     Route::post('/pegawai', [SuperadminPegawaiController::class, 'store'])->name('pegawai.store');
     Route::get('/pegawai/import', [SuperadminPegawaiController::class, 'importForm'])->name('pegawai.import.form');

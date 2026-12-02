@@ -105,6 +105,25 @@
                             </select>
                             @error('sub_bagian_seksi_id')<p class="text-red-600 text-xs mt-1">{{ $message }}</p>@enderror
                         </div>
+                        <form method="POST" action="{{ route('superadmin.pegawai.jabatan', $pegawai->id) }}"
+                            class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm space-y-3"
+                            onsubmit="return confirm('Ubah jabatan akun ini? Tindakan tercatat.')">
+                            @csrf
+                            <h3 class="font-bold text-gray-800">Jabatan</h3>
+                            @error('jabatan') <div class="text-sm text-red-600">{{ $message }}</div> @enderror
+                            <select name="jabatan" class="w-full rounded-lg border-gray-300 text-sm">
+                                @foreach(['Pegawai','Kepala Seksi','Kepala Sub-Bagian','Kepala Bidang','Kepala TU','Kepala Kantor','Admin Kepegawaian'] as $j)
+                                    <option value="{{ $j }}" @selected($pegawai->hasRole($j))>{{ $j }}</option>
+                                @endforeach
+                            </select>
+                            <label class="flex items-center gap-2 text-sm text-gray-600">
+                                <input type="checkbox" name="gantikan" value="1" class="rounded border-gray-300">
+                                Gantikan pejabat sebelumnya (serah terima)
+                            </label>
+                            <input type="text" name="alasan" required minlength="5" maxlength="255"
+                                placeholder="Alasan / dasar (mis. SK mutasi nomor...)" class="w-full rounded-lg border-gray-300 text-sm">
+                            <button class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-blue-700">Simpan Jabatan</button>
+                        </form>
                     @endif
                 </div>
 

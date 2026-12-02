@@ -41,11 +41,6 @@ class User extends Authenticatable
      * diwajibkan juga (tidak perlu mengubah kode lain).
      */
     public const ROLE_BEBAS_KREDENSIAL_AWAL = [
-        'Kepala Kantor',
-        'Kepala TU',
-        'Kepala Bidang',
-        'Kepala Sub-Bagian',
-        'Kepala Seksi',
     ];
     public const PASSWORD_AWAL = 'password123';
 

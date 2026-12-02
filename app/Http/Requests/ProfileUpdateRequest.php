@@ -14,21 +14,22 @@ class ProfileUpdateRequest extends FormRequest
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
-    public function rules(): array
-    {
-        return [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => [
-                'required',
-                'string',
-                'lowercase',
-                'email',
-                'max:255',
-                'telepon' => ['nullable', 'regex:/^(\+62|62|0)8[0-9]{8,12}$/'],
-                Rule::unique(User::class)->ignore($this->user()->id),
-            ],
-        ];
-    }
+  public function rules(): array
+{
+    return [
+        'name'    => ['required', 'string', 'max:255'],
+        'email'   => [
+            'required', 'string', 'lowercase', 'email', 'max:255',
+            Rule::unique(User::class)->ignore($this->user()->id),
+        ],
+        'telepon' => ['nullable', 'regex:/^(\+62|62|0)8[0-9]{8,12}$/'],
+    ];
+}
+
+public function messages(): array
+{
+    return ['telepon.regex' => 'Nomor telepon tidak valid. Contoh: 081234567890'];
+}
     protected function prepareForValidation(): void
 {
     if ($this->filled('telepon')) {

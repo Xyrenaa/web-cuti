@@ -19,6 +19,67 @@ use Illuminate\Validation\Rule;
  */
 class SuperadminPegawaiController extends Controller
 {
+    private const ATURAN_JABATAN = [
+    'Pegawai'           => ['unik' => null,     'butuh' => []],
+    'Kepala Seksi'      => ['unik' => 'sub',    'butuh' => ['bagian_bidang_id', 'sub_bagian_seksi_id']],
+    'Kepala Sub-Bagian' => ['unik' => 'sub',    'butuh' => ['bagian_bidang_id', 'sub_bagian_seksi_id']],
+    'Kepala Bidang'     => ['unik' => 'bagian', 'butuh' => ['bagian_bidang_id']],
+    'Kepala TU'         => ['unik' => 'semua',  'butuh' => ['bagian_bidang_id']],
+    'Kepala Kantor'     => ['unik' => null,     'butuh' => []],
+    'Admin Kepegawaian' => ['unik' => null,     'butuh' => ['bagian_bidang_id', 'sub_bagian_seksi_id']],
+];
+
+public function ubahJabatan(Request $request, $id)
+{
+    $pegawai = User::bukanSuperadmin()->findOrFail($id);
+
+    $data = $request->validate([
+        'jabatan'  => ['required', Rule::in(array_keys(self::ATURAN_JABATAN))],
+        'gantikan' => ['nullable', 'boolean'],
+        'alasan'   => ['required', 'string', 'min:5', 'max:255'],
+    ]);
+
+    $jabatan = $data['jabatan'];
+    $aturan  = self::ATURAN_JABATAN[$jabatan];
+
+    foreach ($aturan['butuh'] as $kolom) {
+        if (blank($pegawai->{$kolom})) {
+            return back()->withErrors(['jabatan' => 'Unit kerja pegawai belum lengkap untuk jabatan ini. Lengkapi dulu di data pegawai.']);
+        }
+    }
+
+    $lama = collect();
+    if ($aturan['unik']) {
+        $lama = User::role($jabatan)->whereKeyNot($pegawai->id)
+            ->when($aturan['unik'] === 'sub',    fn ($q) => $q->where('sub_bagian_seksi_id', $pegawai->sub_bagian_seksi_id))
+            ->when($aturan['unik'] === 'bagian', fn ($q) => $q->where('bagian_bidang_id', $pegawai->bagian_bidang_id))
+            ->get();
+
+        if ($lama->isNotEmpty() && ! $request->boolean('gantikan')) {
+            return back()->withErrors(['jabatan' =>
+                'Jabatan ini masih dipegang ' . $lama->pluck('name')->join(', ') .
+                '. Centang "Gantikan pejabat sebelumnya" untuk serah terima.']);
+        }
+    }
+
+    DB::transaction(function () use ($pegawai, $jabatan, $lama) {
+        foreach ($lama as $pejabatLama) {
+            $pejabatLama->syncRoles(['Pegawai']);   // pejabat lama kembali jadi pegawai biasa
+        }
+        $pegawai->syncRoles([$jabatan]);
+    });
+
+    Log::warning('Superadmin mengubah jabatan', [
+        'superadmin_id' => $request->user()->id,
+        'pegawai_id'    => $pegawai->id,
+        'jabatan_baru'  => $jabatan,
+        'digantikan'    => $lama->pluck('id')->all(),
+        'alasan'        => $data['alasan'],
+    ]);
+
+    return redirect()->route('superadmin.pegawai.edit', $pegawai->id)
+        ->with('success', "Jabatan {$pegawai->name} diubah menjadi {$jabatan}.");
+}
         public function index(Request $request)
     {
         $roles = Role::where('name', '!=', 'Superadmin')->orderBy('name')->pluck('name');
@@ -90,7 +151,7 @@ class SuperadminPegawaiController extends Controller
                 'name'                   => $data['name'],
                 'nip'                    => $data['nip'],
                 'email'                  => $emailSementara,
-                'password'               => user::PASSWORD_AWAL, // di-hash otomatis oleh cast 'hashed'
+                'password'               => User::PASSWORD_AWAL, // di-hash otomatis oleh cast 'hashed'
                 'bagian_bidang_id'       => $data['bagian_bidang_id'],
                 'sub_bagian_seksi_id'    => $data['sub_bagian_seksi_id'],
                 'jatah_cuti'             => \App\Services\AturanCuti::jatahDasar(),
@@ -110,7 +171,7 @@ class SuperadminPegawaiController extends Controller
 
         return redirect()->route('superadmin.pegawai.index')->with(
             'success',
-            "Pegawai {$pegawai->name} berhasil ditambahkan. Login dengan NIP {$pegawai->nip} dan kata sandi " . user::PASSWORD_AWAL
+            "Pegawai {$pegawai->name} berhasil ditambahkan. Login dengan NIP {$pegawai->nip} dan kata sandi " . User::PASSWORD_AWAL
             . '. Saat login pertama, pegawai diminta mengisi email aktif dan mengganti kata sandi.'
         );
     }
