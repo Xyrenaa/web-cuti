@@ -99,9 +99,7 @@ class RekapCutiExport extends DefaultValueBinder implements FromCollection, With
             $s->freezePane('A7');
             $s->setAutoFilter("A6:M{$akhir}");
 
-            $s->getPageSetup()->setOrientation('landscape');
-            $s->getPageSetup()->setFitToWidth(1)->setFitToHeight(0);
-            $s->getSheetProperties()->getPageSetupProperties()->setFitToPage(true);
+            $s->getPageSetup()->setOrientation('landscape')->setFitToPage(true)->setFitToWidth(1)->setFitToHeight(0);;
         }];
     }
 
