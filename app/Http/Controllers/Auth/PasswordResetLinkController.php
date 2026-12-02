@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Illuminate\Support\Str;
 
 class PasswordResetLinkController extends Controller
 {
@@ -27,26 +28,22 @@ class PasswordResetLinkController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $request->merge(['nip' => User::bersihkanNip($request->input('nip'))]);
+            $in    = trim((string) $request->input('login'));
+        $email = str_contains($in, '@');
+        $request->merge(['login' => $email ? Str::lower($in) : User::bersihkanNip($in)]);
 
-        $request->validate([
-            'nip' => ['required', 'string'],
-        ], [
-            'nip.required' => 'NIP wajib diisi.',
-        ]);
+        $request->validate(['login' => ['required', 'string']], ['login.required' => 'NIP atau email wajib diisi.']);
 
-        $user = User::where('nip', $request->nip)->first();
+        $user = User::where($email ? 'email' : 'login', $request->login)->first();
 
         if (! $user) {
-            return back()->withInput($request->only('nip'))
-                ->withErrors(['nip' => 'NIP tidak terdaftar.']);
+            return back()->withInput($request->only('login'))->withErrors(['login' => 'NIP atau email tidak terdaftar.']);
         }
-
         // Akun yang belum konfirmasi email hanya punya email sementara yang tidak
         // bisa menerima surel. Arahkan ke jalur yang benar daripada "terkirim" palsu.
         if ($user->wajib_ganti_kredensial || User::emailSementara($user->email)) {
-            return back()->withInput($request->only('nip'))->withErrors([
-                'nip' => 'Akun ini belum mengonfirmasi email. Login dengan kata sandi awal untuk mengisi email & mengganti kata sandi, atau hubungi Admin Kepegawaian.',
+            return back()->withInput($request->only('login'))->withErrors([
+                'login' => 'Akun ini belum mengonfirmasi email. Login dengan kata sandi awal untuk mengisi email & mengganti kata sandi, atau hubungi Admin Kepegawaian.',
             ]);
         }
 
@@ -56,7 +53,7 @@ class PasswordResetLinkController extends Controller
 
         return $status == Password::RESET_LINK_SENT
                     ? back()->with('status', 'Tautan atur ulang kata sandi telah dikirim ke ' . $user->emailTersamar() . '.')
-                    : back()->withInput($request->only('nip'))
-                        ->withErrors(['nip' => __($status)]);
+                    : back()->withInput($request->only('login'))
+                        ->withErrors(['login' => __($status)]);
     }
 }

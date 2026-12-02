@@ -27,11 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Jalan di SEMUA route web setelah session aktif, jadi pegawai yang belum
         // ganti kredensial awal tidak bisa menembus ke halaman/aksi lain.
-        $middleware->web(append: [WajibGantiKredensial::class]);
+       $middleware->web(append: [WajibGantiKredensial::class, SecurityHeaders::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
     })->create();
     
-$middleware->web(append: [WajibGantiKredensial::class, SecurityHeaders::class]);
-$middleware->trustProxies(at: '*');   // hanya kalau server di belakang proxy/Cloudflare

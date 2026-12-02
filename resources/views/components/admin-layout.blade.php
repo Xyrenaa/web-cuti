@@ -79,8 +79,8 @@
                                 </span>
                             </x-nav-link>
 
-                            <x-nav-link :href="route('admin.profile.show')" :active="request()->routeIs('admin.profile.*')">
-                                Profil
+                            <x-nav-link :href="route('admin.password.edit')" :active="request()->routeIs('admin.password.edit')">
+                                Ganti Kata Sandi
                             </x-nav-link>
 
                             <div class="w-px h-5 bg-gray-200 self-center"></div>
@@ -129,8 +129,8 @@
                             @endif
                         </x-responsive-nav-link>
 
-                        <x-responsive-nav-link :href="route('admin.profile.show')" :active="request()->routeIs('admin.profile.*')">
-                            Profil
+                        <x-responsive-nav-link :href="route('admin.password.edit')" :active="request()->routeIs('admin.password.edit')">
+                            Ganti Kata Sandi
                         </x-responsive-nav-link>
 
                         <form method="POST" action="{{ route('logout') }}">

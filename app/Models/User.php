@@ -344,8 +344,15 @@ public static function saldoDari(self $user, int $terpakaiTercatat, bool $cutiBe
         return $this->belongsTo(SubBagianSeksi::class, 'sub_bagian_seksi_id');
     }
     public function getNamaJabatanAttribute(): string
-{
-    return collect(self::ROLE_KEPALA)->first(fn ($r) => $this->hasRole($r)) ?? 'Pegawai';
-}
+    {
+        return collect(self::ROLE_KEPALA)->first(fn ($r) => $this->hasRole($r)) ?? 'Pegawai';
+    }
+    public const REGEX_TELEPON = '/^(\+62|62|0)8[0-9]{8,12}$/';
+
+    public static function bersihkanTelepon(mixed $v): ?string
+    {
+        $v = preg_replace('/[\s\-().]/', '', is_scalar($v) ? (string) $v : '');
+        return $v === '' ? null : $v;
+    }   
 
 }

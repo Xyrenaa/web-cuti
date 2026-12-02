@@ -49,6 +49,12 @@
                     <input type="text" name="lokasi" required maxlength="255" class="w-full border-gray-300 rounded-md" value="{{ old('lokasi', $pengajuan->lokasi) }}">
                 </div>
                 <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Nomor Telepon</label>
+                    <input type="text" name="telepon" required maxlength="16" class="w-full border-gray-300 rounded-md"
+                        value="{{ old('telepon', $pengajuan->telepon ?? auth()->user()->telepon) }}">
+                    @error('telepon') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror
+                </div>
+                <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Alasan</label>
                     <textarea name="alasan" rows="3" required class="w-full border-gray-300 rounded-md">{{ old('alasan', $pengajuan->alasan) }}</textarea>
                 </div>

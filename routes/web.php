@@ -13,6 +13,7 @@ use App\Http\Controllers\MigrasiDataController;
 use App\Http\Controllers\SuperadminPlhController;
 use App\Http\Controllers\SuperadminAturanCutiController;
 use App\Http\Controllers\SuperadminPengajuanController;
+use App\Http\Controllers\SuperadminHariLiburController;
 
 Route::get('/', function () {
     return redirect()->route('login');
@@ -97,9 +98,6 @@ Route::middleware('auth')->get('/api/sub-bagian/{bagian_id}', function ($bagian_
     Route::post('/admin/approval/{id}/surat-cuti', [PengajuanController::class, 'unggahSuratCuti'])->whereNumber('id')->name('admin.approval.surat-cuti');
 
     Route::get('/admin/notifikasi', [PengajuanController::class, 'notifikasiAdmin'])->name('admin.notifikasi');
-
-    Route::get('/admin/profile', [ProfileController::class, 'showAdmin'])->name('admin.profile.show');
-    Route::get('/admin/profile/edit', [ProfileController::class, 'editAdmin'])->name('admin.profile.edit');
 
     Route::get('/admin/rekap', [PengajuanController::class, 'rekapAdmin'])->name('admin.rekap.index');
     Route::post('/admin/rekap/update-jatah', [PengajuanController::class, 'updateJatahMassal'])->name('admin.rekap.update-jatah');

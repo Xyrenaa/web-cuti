@@ -193,7 +193,9 @@ class RoleSeeder extends Seeder
 
         // Akun kepala baru memakai password awal yang sama -> wajib_ganti_kredensial = true
         // sudah diset di akunKepala(). Akun lama tidak di-reset ulang tiap seeding.
-
+        if (app()->isProduction()) {
+            return;
+        }
         // 8. ADMIN KEPEGAWAIAN (Dimasukkan ke ekosistem Tata Usaha)
         $admin = User::updateOrCreate(
             ['email' => 'admin@cuti.com'],

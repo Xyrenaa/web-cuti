@@ -57,6 +57,7 @@
                         <div class="relative inline-block mb-2">
                             <!-- Input file standard untuk pancing Cropper -->
                             <input type="file" id="avatarInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" accept="image/png, image/jpeg, image/jpg">
+                            <x-input-error :messages="$errors->get('cropped_avatar')" class="mt-2" />
                             
                             <!-- Tampilan Tombol -->
                             <div class="px-4 py-2 bg-white border border-gray-300 text-gray-700 text-sm font-semibold rounded-md hover:bg-gray-50 hover:border-gray-400 transition shadow-sm flex items-center justify-center sm:justify-start gap-2 w-full sm:w-max cursor-pointer">
@@ -77,10 +78,12 @@
                     <div>
                         <label for="name" class="block text-xs font-semibold text-gray-700 mb-2">Nama Lengkap</label>
                         <input type="text" name="name" id="name" value="{{ old('name', $user->name) }}" class="w-full bg-white border border-gray-300 rounded-md px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <x-input-error :messages="$errors->get('name')" class="mt-1" />
                     </div>
                     <div>
                         <label for="telepon" class="block text-xs font-semibold text-gray-700 mb-2">Nomor Telepon</label>
                         <input type="text" name="telepon" id="telepon" value="{{ old('telepon', $user->telepon ?? '') }}" class="w-full bg-white border border-gray-300 rounded-md px-4 py-2.5 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Masukkan nomor telepon">
+                        <x-input-error :messages="$errors->get('telepon')" class="mt-1" />
                     </div>
 
                     <!-- Kolom yang TIDAK BISA diedit (Read-Only) -->

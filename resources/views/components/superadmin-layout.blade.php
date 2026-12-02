@@ -187,5 +187,6 @@
         });
     });
     </script>
+    <x-kredensial-awal-modal />
     </body>
 </html>

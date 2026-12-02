@@ -15,6 +15,9 @@
 
         <div class="max-w-5xl mx-auto relative z-10">
             <h2 class="text-3xl font-bold text-center text-gray-800 mb-8">Profil Pengguna</h2>
+            @if (session('status') === 'profile-updated')
+        <div class="mb-6 rounded-lg bg-green-50 border border-green-200 text-green-700 text-sm font-medium px-4 py-3">Profil berhasil diperbarui.</div>
+    @endif
 
             <!-- Card Profil -->
             <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
@@ -80,8 +83,8 @@
         <div class="w-full bg-gray-50 border border-gray-200 rounded-md px-4 py-2.5 text-sm text-gray-700">{{ $user->email }}</div>
     </div>
     <div>
-        <label class="block text-xs font-semibold text-gray-500 mb-2">Bagian / Bidang</label>
-        <div class="w-full bg-gray-50 border border-gray-200 rounded-md px-4 py-2.5 text-sm text-gray-700">{{ $user->bagianBidang->nama ?? '-' }}</div>
+        <label class="block text-xs font-semibold text-gray-500 mb-2">Nomor Telepon</label>
+        <div class="w-full bg-gray-50 border border-gray-200 rounded-md px-4 py-2.5 text-sm text-gray-700">{{ $user->telepon ?: '-' }}</div>
     </div>
 
     <!-- Baris 3 -->

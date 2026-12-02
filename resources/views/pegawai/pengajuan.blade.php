@@ -102,14 +102,14 @@
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Tanggal Mulai <span class="text-red-500">*</span></label>
-                        <input type="date" name="tanggal_mulai" required class="w-full bg-white/70 border {{ $errors->has('tanggal_mulai') ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500' }} rounded-md px-4 py-2.5 text-gray-700 focus:ring-1">
+                        <input type="date" name="tanggal_mulai" value="{{ old('tanggal_mulai') }}" required class="w-full bg-white/70 border {{ $errors->has('tanggal_mulai') ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500' }} rounded-md px-4 py-2.5 text-gray-700 focus:ring-1">
                         @error('tanggal_mulai')
                             <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Tanggal Selesai <span class="text-red-500">*</span></label>
-                        <input type="date" name="tanggal_selesai" required class="w-full bg-white/70 border {{ $errors->has('tanggal_selesai') ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500' }} rounded-md px-4 py-2.5 text-gray-700 focus:ring-1">
+                        <input type="date" name="tanggal_selesai" value="{{ old('tanggal_selesai') }}" required class="w-full bg-white/70 border {{ $errors->has('tanggal_selesai') ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500' }} rounded-md px-4 py-2.5 text-gray-700 focus:ring-1">
                         @error('tanggal_selesai')
                             <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
                         @enderror
@@ -117,16 +117,23 @@
                     <!-- 1. KOLOM LOKASI KETIKA CUTI -->
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-2">Lokasi Selama Cuti <span class="text-red-500">*</span></label>
-                        <input type="text" name="lokasi" required placeholder="Contoh: Surabaya, Jawa Timur" class="w-full bg-white/70 border {{ $errors->has('lokasi') ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500' }} rounded-md px-4 py-2.5 text-gray-700 focus:ring-1">
+                        <input type="text" name="lokasi" value="{{ old('lokasi') }}" required placeholder="Contoh: Surabaya, Jawa Timur" class="w-full bg-white/70 border {{ $errors->has('lokasi') ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500' }} rounded-md px-4 py-2.5 text-gray-700 focus:ring-1">
                         @error('lokasi')
                             <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
                         @enderror
                     </div>
+                    <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Nomor Telepon <span class="text-red-500">*</span></label>
+                    <input type="text" name="telepon" required inputmode="tel" maxlength="16"
+                        value="{{ old('telepon', auth()->user()->telepon) }}" placeholder="081234567890"
+                        class="w-full bg-white/70 border {{ $errors->has('telepon') ? 'border-red-400' : 'border-gray-300' }} rounded-lg text-sm px-4 py-2.5">
+                    @error('telepon') <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p> @enderror
+                </div>
                 </div>
 
                 <div class="mb-6">
                     <label class="block text-sm font-medium text-gray-700 mb-2">Alasan Cuti <span class="text-red-500">*</span></label>
-                    <textarea name="alasan" rows="3" required placeholder="Tuliskan alasan lengkap pengajuan cuti Anda..." class="w-full bg-white/70 border {{ $errors->has('alasan') ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500' }} rounded-md px-4 py-3 text-gray-700 focus:ring-1"></textarea>
+                    <textarea name="alasan" rows="3" required placeholder="Tuliskan alasan lengkap pengajuan cuti Anda..." class="w-full bg-white/70 border {{ $errors->has('alasan') ? 'border-red-400 focus:border-red-500 focus:ring-red-500' : 'border-gray-300 focus:border-blue-500 focus:ring-blue-500' }} rounded-md px-4 py-3 text-gray-700 focus:ring-1">{{ old('alasan') }}</textarea>
                     @error('alasan')
                         <p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>
                     @enderror

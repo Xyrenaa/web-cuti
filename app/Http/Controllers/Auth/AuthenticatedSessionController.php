@@ -37,10 +37,10 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        // 1. Jika yang login adalah Admin (Disesuaikan dengan nama role di sistem)
-        if ($request->user()->hasAnyRole(['Admin Kepegawaian', 'admin', 'Admin'])) {
-            return redirect()->route('admin.dashboard');
-        }
+        $u = $request->user();
+        if ($u->hasRole('Superadmin'))        return redirect()->route('superadmin.dashboard');
+        if ($u->hasRole('Admin Kepegawaian')) return redirect()->route('admin.dashboard');
+        return redirect()->intended(route('dashboard', absolute: false));
 
         // 2. Cek Para Kepala (Ditambahkan 'Kepala Bidang')
         if ($request->user()->hasAnyRole(['Kepala Seksi', 'Kepala Sub-Bagian', 'Kepala Bagian', 'Kepala Kantor', 'Kepala Bidang'])) {

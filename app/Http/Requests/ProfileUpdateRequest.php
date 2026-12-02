@@ -18,10 +18,6 @@ class ProfileUpdateRequest extends FormRequest
 {
     return [
         'name'    => ['required', 'string', 'max:255'],
-        'email'   => [
-            'required', 'string', 'lowercase', 'email', 'max:255',
-            Rule::unique(User::class)->ignore($this->user()->id),
-        ],
         'telepon' => ['nullable', 'regex:/^(\+62|62|0)8[0-9]{8,12}$/'],
     ];
 }
@@ -33,7 +29,7 @@ public function messages(): array
     protected function prepareForValidation(): void
 {
     if ($this->filled('telepon')) {
-        $this->merge(['telepon' => preg_replace('/[\s\-().]/', '', (string) $this->telepon)]);
+        $this->merge(['telepon' => \App\Models\User::bersihkanTelepon($this->input('telepon'))]);
     }
 }
 }

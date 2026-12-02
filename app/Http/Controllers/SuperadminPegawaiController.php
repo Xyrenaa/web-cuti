@@ -47,6 +47,10 @@ public function ubahJabatan(Request $request, $id)
             return back()->withErrors(['jabatan' => 'Unit kerja pegawai belum lengkap untuk jabatan ini. Lengkapi dulu di data pegawai.']);
         }
     }
+    $jabatanLama = collect(['Kepala Kantor', 'Kepala TU', 'Admin Kepegawaian'])->first(fn ($r) => $pegawai->hasRole($r));
+    if ($jabatanLama && $jabatanLama !== $jabatan && User::role($jabatanLama)->count() <= 1) {
+        return back()->withErrors(['jabatan' => "{$pegawai->name} adalah satu-satunya {$jabatanLama}. Tunjuk penggantinya dulu sebelum mengubah jabatan ini."]);
+    }
 
     $lama = collect();
     if ($aturan['unik']) {
@@ -190,12 +194,12 @@ public function ubahJabatan(Request $request, $id)
         $pegawai = User::bukanSuperadmin()->findOrFail($id);
 
         // Hapus spasi pada NIP agar konsisten dengan data lain (dan mudah dicocokkan).
-        $request->merge(['nip' => $request->filled('nip') ? preg_replace('/\s+/', '', $request->nip) : null]);
+        $request->merge(['nip' => User::bersihkanNip($request->input('nip'))]);
 
         $aturan = [
             'name'               => ['required', 'string', 'max:255'],
             'email'              => ['required', 'string', 'lowercase', 'email', 'max:255', Rule::unique('users', 'email')->ignore($pegawai->id)],
-            'nip'                => ['nullable', 'string', 'max:30', Rule::unique('users', 'nip')->ignore($pegawai->id)],
+            'nip'                => ['required', 'regex:/^\d{9,20}$/', Rule::unique('users', 'nip')->ignore($pegawai->id)],
             'jenis_kelamin'      => ['nullable', Rule::in(['L', 'P'])],
             'status_kepegawaian' => ['nullable', Rule::in(['PNS', 'PPPK'])],
         ];
@@ -240,10 +244,16 @@ public function ubahJabatan(Request $request, $id)
 
         // Cast 'hashed' di model User otomatis meng-hash. remember_token diganti
         // agar sesi "ingat saya" lama tidak lagi berlaku.
-        $pegawai->forceFill([
-            'password'       => $request->password,
-            'remember_token' => Str::random(60),
+       $pegawai->forceFill([
+            'password'               => $request->password,
+            'remember_token'         => Str::random(60),
+            'wajib_ganti_kredensial' => true,   // pemilik akun wajib ganti sandi di login berikutnya
         ])->save();
+
+// Tendang sesi lama akun ini (session driver = database)
+if (config('session.driver') === 'database') {
+    DB::table(config('session.table', 'sessions'))->where('user_id', $pegawai->id)->delete();
+}
 
         Log::info('Superadmin mereset password pegawai', [
             'superadmin_id' => $request->user()->id,
@@ -251,7 +261,7 @@ public function ubahJabatan(Request $request, $id)
         ]);
 
         return redirect()->route('superadmin.pegawai.edit', $pegawai->id)
-            ->with('success', 'Password ' . $pegawai->name . ' berhasil direset. Sampaikan password baru kepada yang bersangkutan.');
+            ->with('success', 'Password ' . $pegawai->name . ' berhasil direset. Pemilik akun akan diminta mengisi email aktif dan mengganti kata sandi saat login berikutnya.');
     }
 
     /** Akun yang memegang role kepala: unit kerjanya menentukan meja approval, jadi dikunci. */

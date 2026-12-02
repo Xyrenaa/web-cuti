@@ -223,28 +223,22 @@ protected function cekAturanPengajuan(Request $request, ?PengajuanCuti $lama = n
     }
 
     if ($jenisCutiDipilih && $jenisCutiDipilih->mengurangi_kuota) {
-        $tahunCuti = $tanggal_mulai->year;
+    $tahunCuti  = $tanggal_mulai->year;
+    $tahunKolom = $this->tahunKolomSaldo();
 
-        $tercatat = (int) PengajuanCuti::where('user_id', $user->id)
-            ->where('approval_step', 8)
-            ->whereYear('tanggal_mulai', $tahunCuti)
-            ->whereHas('jenisCuti', fn ($q) => $q->where('mengurangi_kuota', true))
-            ->sum('durasi_hari');
+    if ($tahunCuti > $tahunKolom + 1) {
+        return ["Cuti hanya bisa diajukan untuk tahun {$tahunKolom} atau " . ($tahunKolom + 1) . '.', 0];
+    }
 
-        $menunggu = (int) PengajuanCuti::where('user_id', $user->id)
-            ->when($lama, fn ($q) => $q->where('id', '!=', $lama->id))   // BARU (3/3): pengajuan yang sedang direvisi jangan dihitung dua kali
-            ->whereNotIn('approval_step', [0, 8, 10])
-            ->whereYear('tanggal_mulai', $tahunCuti)
-            ->whereHas('jenisCuti', fn ($q) => $q->where('mengurangi_kuota', true))
-            ->sum('durasi_hari');
+    if ($tahunCuti >= $tahunKolom) {
+        $sisaBebas = $this->sisaBebasTahun($user, $tahunCuti, $tahunKolom, $lama);
 
-        $saldoCek  = \App\Models\User::saldoDari($user, $tercatat, $user->punyaCutiBesar($tahunCuti));
-        $sisaBebas = $saldoCek['total_sisa'] - $menunggu;
-
-        if ($tahunCuti === now()->year && $durasi_hari > $sisaBebas) {
-            return ["Sisa cuti Anda {$sisaBebas} hari (sudah dikurangi pengajuan yang masih diproses), sedangkan pengajuan ini {$durasi_hari} hari.", 0];
+        if ($durasi_hari > $sisaBebas) {
+            $catatan = $tahunCuti > $tahunKolom ? ' (perkiraan, termasuk sisa tahun ini yang dibawa)' : '';
+            return ['Sisa cuti tahun ' . $tahunCuti . ' Anda ' . max(0, $sisaBebas) . " hari{$catatan}, sudah dikurangi pengajuan yang masih diproses, sedangkan pengajuan ini {$durasi_hari} hari.", 0];
         }
     }
+}
 
     // (cek PLH dari poin 8 ditaruh di sini, sebelum return)
 
@@ -252,15 +246,21 @@ protected function cekAturanPengajuan(Request $request, ?PengajuanCuti $lama = n
 }
     public function store(Request $request)
 {
+   $request->merge(['telepon' => \App\Models\User::bersihkanTelepon($request->input('telepon'))]);
+
     $request->validate([
         'jenis_cuti_id'     => 'required|exists:jenis_cutis,id',
         'tanggal_mulai'     => 'required|date',
         'tanggal_selesai'   => 'required|date|after_or_equal:tanggal_mulai',
         'alasan'            => 'required|string',
         'lokasi'            => 'required|string|max:255',
+        'telepon'           => ['required', 'regex:' . \App\Models\User::REGEX_TELEPON],
         'surat_pengajuan'   => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
         'bukti_pendukung'   => 'nullable|array|max:5',
         'bukti_pendukung.*' => 'file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
+    ], [
+        'telepon.required' => 'Nomor telepon wajib diisi.',
+        'telepon.regex'    => 'Nomor telepon tidak valid. Contoh: 081234567890',
     ]);
      [$error, $durasi_hari] = $this->cekAturanPengajuan($request);
         if ($error) {
@@ -293,6 +293,7 @@ protected function cekAturanPengajuan(Request $request, ?PengajuanCuti $lama = n
         'durasi_hari'          => $durasi_hari,
         'alasan'               => $request->alasan,
         'lokasi'               => $request->lokasi,
+        'telepon' => $request->telepon,
         'surat_pengajuan'      => $surat['path'],
         'surat_pengajuan_nama' => $surat['nama'],
         'bukti_pendukung'      => $bukti ?: null,
@@ -309,6 +310,9 @@ protected function cekAturanPengajuan(Request $request, ?PengajuanCuti $lama = n
             if ($coba === 3) throw $e;   // bentrok kode karena submit bersamaan: ulangi
         }
     }
+    if (blank($user->telepon)) {
+    $user->update(['telepon' => $request->telepon]);
+}
 
     return redirect()->route('pengajuan.index')->with('success', 'Pengajuan cuti dan dokumen lampiran berhasil dikirim.');
 }
@@ -434,6 +438,7 @@ public function kirimRevisi(Request $request, $id)
     if ((int) $pengajuan->approval_step !== 9) {
         return redirect()->route('pegawai.detail', $pengajuan->id)->with('error', 'Pengajuan ini tidak sedang menunggu revisi.');
     }
+    $request->merge(['telepon' => \App\Models\User::bersihkanTelepon($request->input('telepon'))]);
 
     $request->validate([
         'jenis_cuti_id'     => 'required|exists:jenis_cutis,id',
@@ -441,9 +446,13 @@ public function kirimRevisi(Request $request, $id)
         'tanggal_selesai'   => 'required|date|after_or_equal:tanggal_mulai',
         'alasan'            => 'required|string',
         'lokasi'            => 'required|string|max:255',
-        'surat_pengajuan'   => 'nullable|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120', // kosong = pakai surat lama
+        'telepon'           => ['required', 'regex:' . \App\Models\User::REGEX_TELEPON],
+        'surat_pengajuan'   => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
         'bukti_pendukung'   => 'nullable|array|max:5',
         'bukti_pendukung.*' => 'file|mimes:pdf,jpg,jpeg,png,doc,docx|max:5120',
+    ], [
+        'telepon.required' => 'Nomor telepon wajib diisi.',
+        'telepon.regex'    => 'Nomor telepon tidak valid. Contoh: 081234567890',
     ]);
 
     [$error, $durasi] = $this->cekAturanPengajuan($request, $pengajuan);
@@ -456,6 +465,7 @@ public function kirimRevisi(Request $request, $id)
         'durasi_hari'       => $durasi,
         'alasan'            => $request->alasan,
         'lokasi'            => $request->lokasi,
+        'telepon'           => $request->telepon,
         'catatan_penolakan' => null,   // catatan revisi sudah ditindaklanjuti
         'dokumen_ttd'       => null,   // proses mulai dari awal, tanda tangan lama tidak berlaku
         'approval_step'     => $this->stepAwal(Auth::user()),
@@ -1427,5 +1437,41 @@ public function kirimRevisi(Request $request, $id)
 
     // Jika bukan Pegawai (berarti Kepala Seksi/Bidang), kembalikan ke view kepala
     return view('kepala.informasi', compact('jatahTahunIni', 'jatahTahunLalu', 'totalJatah', 'statistik'));
+}
+                protected function tahunKolomSaldo(): int
+{
+    $terakhir = \App\Models\TutupTahunLog::max('tahun_ditutup');
+    return $terakhir ? (int) $terakhir + 1 : now()->year;
+}
+
+protected function kuotaTerpakai(\App\Models\User $user, int $tahun, ?PengajuanCuti $lama = null): array
+{
+    $dasar = fn () => PengajuanCuti::where('user_id', $user->id)
+        ->whereYear('tanggal_mulai', $tahun)
+        ->whereHas('jenisCuti', fn ($q) => $q->where('mengurangi_kuota', true));
+
+    return [
+        (int) $dasar()->where('approval_step', 8)->sum('durasi_hari'),
+        (int) $dasar()->when($lama, fn ($q) => $q->where('id', '!=', $lama->id))
+            ->whereNotIn('approval_step', [0, 8, 10])->sum('durasi_hari'),
+    ];
+}
+
+protected function sisaBebasTahun(\App\Models\User $user, int $tahun, int $tahunKolom, ?PengajuanCuti $lama = null): int
+{
+    [$tercatat, $menunggu] = $this->kuotaTerpakai($user, $tahun, $lama);
+
+    if ($tahun === $tahunKolom) {
+        return \App\Models\User::saldoDari($user, $tercatat, $user->punyaCutiBesar($tahun))['total_sisa'] - $menunggu;
+    }
+
+    // Tahun berikutnya: proyeksi sisa tahun kolom, dibawa sesuai aturan, ditambah jatah dasar.
+    [$tcIni, $mnIni] = $this->kuotaTerpakai($user, $tahunKolom, $lama);
+    $sisaIni = max(0, \App\Models\User::saldoDari($user, $tcIni, $user->punyaCutiBesar($tahunKolom))['total_sisa'] - $mnIni);
+    $dibawa  = \App\Services\AturanCuti::sisaYangDibawa($sisaIni);
+    $jatah   = $dibawa + \App\Services\AturanCuti::jatahDasar();
+    if ($user->punyaCutiBesar($tahun)) $jatah = min($jatah, $dibawa);
+
+    return $jatah - $tercatat - $menunggu;
 }
 }

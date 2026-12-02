@@ -31,6 +31,7 @@
                             <tr><td class="py-2">Tanggal Pengajuan</td><td class="py-2 font-semibold text-gray-900">{{ $pengajuan->created_at->translatedFormat('l, d/m/Y H:i') }}</td></tr>
                             <tr><td class="py-2">Durasi Cuti</td><td class="py-2 font-semibold text-gray-900">{{ \Carbon\Carbon::parse($pengajuan->tanggal_mulai)->format('d/m/Y') }} s/d {{ \Carbon\Carbon::parse($pengajuan->tanggal_selesai)->format('d/m/Y') }}</td></tr>
                             <tr><td class="py-2">Lokasi Selama Cuti</td><td class="py-2 font-semibold text-gray-900">{{ $pengajuan->lokasi }}</td></tr>
+                            <tr><td class="py-2">Nomor Telepon</td><td class="py-2 font-semibold text-gray-900">{{ $pengajuan->telepon ?? '-' }}</td></tr>
                             <tr><td class="py-2 align-top">Alasan</td><td class="py-2 font-semibold text-gray-900">{{ $pengajuan->alasan }}</td></tr>
                         </tbody>
                     </table>

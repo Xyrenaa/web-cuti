@@ -50,6 +50,7 @@
                         {!! $baris('Tanggal', e($tgl($pengajuan->tanggal_mulai) . ' – ' . $tgl($pengajuan->tanggal_selesai) . ' (' . $pengajuan->durasi_hari . ' hari kerja)')) !!}
                         {!! $baris('Alasan', e($pengajuan->alasan)) !!}
                         {!! $baris('Lokasi', e($pengajuan->lokasi)) !!}
+                        {!! $baris('Telepon', e($pengajuan->telepon ?? '-')) !!}
                         {!! $baris('PLH', e($pengajuan->plh->name ?? '')) !!}
                         {!! $baris('Status', e($labelStep[$step] ?? $pengajuan->status_label)) !!}
                         @if($pengajuan->catatan_penolakan)

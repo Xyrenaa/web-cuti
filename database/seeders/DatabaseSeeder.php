@@ -15,6 +15,10 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        if (app()->isProduction()) {
+    $this->command->error('db:seed dimatikan di produksi. Pakai --class=SuperadminSeeder.');
+    return;
+}
        $this->call([
         RoleSeeder::class,
         JenisCutiSeeder::class,

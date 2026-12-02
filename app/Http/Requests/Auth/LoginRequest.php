@@ -32,33 +32,22 @@ class LoginRequest extends FormRequest
      * dengan format tersimpan di database: digit polos.
      */
     protected function prepareForValidation(): void
-    {
-        $this->merge([
-            'nip' => User::bersihkanNip($this->input('nip')),
-        ]);
-    }
+{
+    $in = trim((string) $this->input('login'));
+    $this->merge(['login' => str_contains($in, '@') ? Str::lower($in) : User::bersihkanNip($in)]);
+}
 
-    public function rules(): array
-    {
-        $aturan = [
-            'nip' => ['required', 'string'],
-            'password' => ['required', 'string'],
-        ];
+public function rules(): array
+{
+    $aturan = ['login' => ['required', 'string'], 'password' => ['required', 'string']];
+    if (Captcha::aktif()) $aturan['captcha'] = ['required', 'string'];
+    return $aturan;
+}
 
-        if (Captcha::aktif()) {
-            $aturan['captcha'] = ['required', 'string'];
-        }
-
-        return $aturan;
-    }
-
-    public function messages(): array
-    {
-        return [
-            'nip.required' => 'NIP wajib diisi.',
-            'captcha.required' => 'Isi angka yang tampil pada gambar.',
-        ];
-    }
+public function messages(): array
+{
+    return ['login.required' => 'NIP atau email wajib diisi.', 'captcha.required' => 'Isi angka yang tampil pada gambar.'];
+}
 
     /**
      * Attempt to authenticate the request's credentials.
@@ -82,16 +71,17 @@ class LoginRequest extends FormRequest
         $kunciIp = 'login-ip:' . $this->ip();
         if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($kunciIp, 20)) {
             throw \Illuminate\Validation\ValidationException::withMessages([
-                'nip' => 'Terlalu banyak percobaan dari jaringan Anda. Coba lagi dalam beberapa menit.',
+                'login' => 'Terlalu banyak percobaan dari jaringan Anda. Coba lagi dalam beberapa menit.',
             ]);
         }
 
-        if (! Auth::attempt($this->only('nip', 'password'), $this->boolean('remember'))) {
+        $kolom = str_contains($this->input('login'), '@') ? 'email' : 'nip';
+        if (! Auth::attempt([$kolom => $this->input('login'), 'password' => $this->input('password')], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
             RateLimiter::hit($kunciIp, 300);
 
             throw ValidationException::withMessages([
-                'nip' => trans('auth.failed'),
+                'login' => trans('auth.failed'),
             ]);
         }
 
@@ -124,8 +114,8 @@ class LoginRequest extends FormRequest
     /**
      * Get the rate limiting throttle key for the request.
      */
-    public function throttleKey(): string
+        public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('nip')).'|'.$this->ip());
+        return Str::transliterate(Str::lower($this->string('login')).'|'.$this->ip());
     }
 }

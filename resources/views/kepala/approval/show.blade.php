@@ -96,6 +96,10 @@
                             <dt class="text-sm font-medium text-gray-500">Alamat Selama Cuti</dt>
                             <dd class="text-sm font-bold text-gray-900 md:col-span-2">{{ $data->lokasi ?? '-' }}</dd>
                         </div>
+                         <div class="grid grid-cols-1 md:grid-cols-3 gap-1 md:gap-4">
+                                <dt class="text-sm text-gray-500 font-medium">Nomor Telepon</dt>
+                                <dd class="text-sm font-bold text-gray-900 md:col-span-2">{{ $data->telepon ?? '-' }}</dd>
+                        </div>
                     </div>
                     {{-- "Kontak Darurat" & "Pengganti Tugas" sengaja tidak ditampilkan dulu:
                          belum ada kolomnya di tabel pengajuan_cutis dan belum dikumpulkan

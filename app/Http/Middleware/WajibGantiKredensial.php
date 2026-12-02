@@ -15,11 +15,12 @@ use Symfony\Component\HttpFoundation\Response;
 class WajibGantiKredensial
 {
     private const ROUTE_DIIZINKAN = [
-        'dashboard',
-        'admin.dashboard',
-        'kredensial.update',
-        'logout',
-    ];
+    'dashboard',
+    'admin.dashboard',
+    'superadmin.dashboard',
+    'kredensial.update',
+    'logout',
+];
 
     public function handle(Request $request, Closure $next): Response
     {

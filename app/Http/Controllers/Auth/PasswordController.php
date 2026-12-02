@@ -17,7 +17,7 @@ class PasswordController extends Controller
     {
         $validated = $request->validateWithBag('updatePassword', [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', Password::defaults(), 'confirmed', 'different:current_password'],
         ]);
 
         $request->user()->update([
@@ -26,4 +26,5 @@ class PasswordController extends Controller
 
         return back()->with('status', 'password-updated');
     }
+    public function edit() { return view('auth.ganti-password'); }
 }
