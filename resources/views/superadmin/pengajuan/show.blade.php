@@ -69,21 +69,43 @@
                         @php $daftar = $pengajuan->daftarBerkas($kode); @endphp
                         @if(count($daftar))
                             @php $adaBerkas = true; @endphp
-                            <div>
-                                <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">{{ $label }}</div>
-                                <ul class="space-y-1">
-                                    @foreach($daftar as $i => $b)
-                                        <li>
-                                            <a href="{{ $pengajuan->urlBerkas($kode, $i) }}" target="_blank" rel="noopener"
-                                               class="text-blue-600 text-sm font-semibold hover:underline">
-                                                {{ \App\Models\PengajuanCuti::namaBerkas($b['path'] ?? null, $b['nama'] ?? null) }}
-                                            </a>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            </div>
+
+                            @if($kode === 'ttd')
+                                {{-- Dokumen bertanda tangan: dropdown agar hemat tempat --}}
+                                <details class="rounded-lg border border-gray-200 p-3">
+                                    <summary class="text-xs uppercase tracking-wider text-gray-500 cursor-pointer select-none">
+                                        {{ $label }} ({{ count($daftar) }} versi)
+                                    </summary>
+                                    <ul class="space-y-1 mt-2">
+                                        @foreach($daftar as $i => $b)
+                                            <li>
+                                                <a href="{{ $pengajuan->urlBerkas($kode, $i) }}" target="_blank" rel="noopener"
+                                                class="text-blue-600 text-sm font-semibold hover:underline">
+                                                    {{ \App\Models\PengajuanCuti::namaBerkas($b['path'] ?? null, $b['nama'] ?? null) }}
+                                                </a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </details>
+                            @else
+                                {{-- Surat, bukti, dan surat cuti final: tampilan lama --}}
+                                <div>
+                                    <div class="text-xs uppercase tracking-wider text-gray-400 mb-1">{{ $label }}</div>
+                                    <ul class="space-y-1">
+                                        @foreach($daftar as $i => $b)
+                                            <li>
+                                                <a href="{{ $pengajuan->urlBerkas($kode, $i) }}" target="_blank" rel="noopener"
+                                                class="text-blue-600 text-sm font-semibold hover:underline">
+                                                    {{ \App\Models\PengajuanCuti::namaBerkas($b['path'] ?? null, $b['nama'] ?? null) }}
+                                                </a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
                         @endif
                     @endforeach
+
                     @unless($adaBerkas)
                         <p class="text-sm text-gray-400">Tidak ada berkas.</p>
                     @endunless

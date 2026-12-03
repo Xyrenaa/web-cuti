@@ -119,14 +119,19 @@ class DashboardKepalaController extends Controller
             )
             ->groupBy('bagian_bidangs.'.$this->kolomNamaDivisi)
             ->pluck('total', $this->kolomNamaDivisi);
-
+        // Kepala TU menyetujui pengajuan SELURUH kantor (step 5), jadi grafik tren-nya mencakup semua pegawai.
+        // Kartu lain tetap memakai $bawahanIds (cakupan bagian sendiri).
+        $seluruhKantorTren = $userKepala->hasRole('Kepala TU');
+        $bawahanTren = $seluruhKantorTren
+    ? User::role('pegawai')->pluck('id')->toArray()
+    : $bawahanIds;
         // ==========================================
         // 3. TREN BULANAN
         // ==========================================
         $trenBulananData = PengajuanCuti::selectRaw('MONTH(tanggal_mulai) as bulan, COUNT(*) as total')
             ->whereYear('tanggal_mulai', $now->year)
             ->where('approval_step', $this->stepDisetujui)
-            ->whereIn('user_id', $bawahanIds) // FILTER BAWAHAN
+            ->whereIn('user_id', $bawahanTren) // FILTER BAWAHAN
             ->groupBy('bulan')
             ->pluck('total', 'bulan')
             ->toArray();
@@ -142,7 +147,7 @@ class DashboardKepalaController extends Controller
         PengajuanCuti::with(['user:id,name,bagian_bidang_id', 'user.bagianBidang:id,nama', 'jenisCuti:id,nama_cuti'])
             ->whereYear('tanggal_mulai', $now->year)
             ->where('approval_step', $this->stepDisetujui)
-            ->whereIn('user_id', $bawahanIds) // FILTER BAWAHAN
+            ->whereIn('user_id', $bawahanTren) // FILTER BAWAHAN
             ->orderBy('tanggal_mulai')
             ->orderBy('id')
             ->get(['id', 'user_id', 'jenis_cuti_id', 'tanggal_mulai', 'tanggal_selesai', 'durasi_hari'])

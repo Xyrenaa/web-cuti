@@ -79,7 +79,7 @@
                                 </span>
                             </x-nav-link>
 
-                            <x-nav-link :href="route('admin.password.edit')" :active="request()->routeIs('admin.password.edit')">
+                            <x-nav-link :href="route('password.edit')" :active="request()->routeIs('password.edit')">
                                 Ganti Kata Sandi
                             </x-nav-link>
 
@@ -129,7 +129,7 @@
                             @endif
                         </x-responsive-nav-link>
 
-                        <x-responsive-nav-link :href="route('admin.password.edit')" :active="request()->routeIs('admin.password.edit')">
+                        <x-responsive-nav-link :href="route('password.edit')" :active="request()->routeIs('password.*')">
                             Ganti Kata Sandi
                         </x-responsive-nav-link>
 

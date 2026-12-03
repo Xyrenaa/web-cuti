@@ -91,13 +91,18 @@
                          class="absolute right-0 top-full mt-4 w-48 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden z-50"
                          style="display: none;">
 
+                        <a href="{{ route('profile.show') }}"
+                        class="block px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#2A65F3] font-medium transition-colors">
+                            Lihat Profil
+                        </a>
+
                         <a href="{{ route('password.edit') }}"
-                           class="block px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#2A65F3] font-medium transition-colors">
+                        class="block px-4 py-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-[#2A65F3] font-medium transition-colors">
                             Ganti Kata Sandi
                         </a>
 
                         <div class="h-px bg-gray-100"></div>
-                        @unlessrole('Kepala Kantor|Admin')
+                        @unlessrole('Kepala Kantor|Admin Kepegawaian')
                             <x-dropdown-link :href="auth()->user()->hasRole('Pegawai') ? route('pegawai.informasi') : route('kepala.informasi')">
                                 {{ __('Informasi & Jatah Cuti') }}
                             </x-dropdown-link>
@@ -162,10 +167,13 @@
                     </span>
                 @endif
             </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('profile.show')" :active="request()->routeIs('profile.*')">
+                Profil
+            </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('password.edit')" :active="request()->routeIs('password.edit')">
                 Ganti Kata Sandi
             </x-responsive-nav-link>
-            @unlessrole('Kepala Kantor|Admin')
+            @unlessrole('Kepala Kantor|Admin Kepegawaian')
                 <x-responsive-nav-link :href="auth()->user()->hasRole('Pegawai') ? route('pegawai.informasi') : route('kepala.informasi')">
                     {{ __('Informasi & Jatah Cuti') }}
                 </x-responsive-nav-link>

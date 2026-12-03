@@ -183,7 +183,10 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" data-trend-grid>
                     
                     <div class="reveal card-lift bg-white p-6 rounded-2xl shadow-sm border border-gray-200 flex flex-col" style="animation-delay: .18s">
-                        <h3 class="text-md font-medium text-gray-700 mb-2">Tren Pengajuan Cuti Bulanan</h3>
+                        <h3 class="text-md font-medium text-gray-700 mb-2">
+                            Tren Pengajuan Cuti Bulanan
+                            @if(!empty($seluruhKantorTren))<span class="ml-2 text-xs font-semibold text-gray-400">(seluruh kantor)</span>@endif
+                        </h3>
                         @php
                             $namaBulan = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags','Sep','Okt','Nov','Des'];
                             $namaBulanPenuh = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];

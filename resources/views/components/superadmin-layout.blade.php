@@ -101,12 +101,9 @@
                                     </x-nav-link>
                              @endforeach
 
-                            {{-- PROFIL SUPERADMIN DINONAKTIFKAN (sementara). Hapus tanda komentar ini untuk mengaktifkan lagi.
-                            <a href="{{ route('profile.show') }}"
-                               class="px-5 py-2 rounded-full font-bold text-sm transition {{ request()->routeIs('profile.*') ? 'bg-[#eef2ff] text-blue-600' : 'text-gray-500 hover:text-gray-800' }}">
-                                Profil
-                            </a>
-                            --}}
+                           
+                            <x-nav-link :href="route('password.edit')" :active="request()->routeIs('password.*')">Ganti Sandi</x-nav-link>
+                       
 
                             <div class="w-px h-5 bg-gray-200 self-center"></div>
 
@@ -132,8 +129,7 @@
                 <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden bg-white/90 backdrop-blur-md border-t border-gray-100">
                     <div class="pt-2 pb-3 space-y-1">
                         @foreach($menu as $m)
-                            <x-responsive-nav-link :href="route($m['route'])" :active="request()->routeIs($m['aktif'])">
-                                {{ $m['label'] }}
+                            <x-responsive-nav-link ::href="route('password.edit')" :active="request()->routeIs('password.*')">Ganti Sandi
                             </x-responsive-nav-link>
                         @endforeach
 

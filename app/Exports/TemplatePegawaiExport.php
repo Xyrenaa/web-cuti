@@ -1,11 +1,11 @@
 <?php
 namespace App\Exports;
 
-use Maatwebsite\Excel\Concerns\{FromArray, WithHeadings, WithColumnFormats, WithCustomValueBinder};
+use Maatwebsite\Excel\Concerns\{FromArray, WithHeadings, WithColumnFormatting, WithCustomValueBinder};
 use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 
-class TemplatePegawaiExport extends StringValueBinder implements FromArray, WithHeadings, WithColumnFormats, WithCustomValueBinder
+class TemplatePegawaiExport extends StringValueBinder implements FromArray, WithHeadings, WithColumnFormatting, WithCustomValueBinder
 {
     public function headings(): array
     {

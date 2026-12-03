@@ -52,7 +52,9 @@ Route::middleware('auth')->group(function () {
 
     Route::post('confirm-password', [ConfirmablePasswordController::class, 'store']);
     Route::get('password', [PasswordController::class, 'edit'])->name('password.edit');
-    Route::put('password', [PasswordController::class, 'update'])->name('password.update');
+    Route::put('password', [PasswordController::class, 'update'])
+    ->middleware('throttle:6,1')
+    ->name('password.update');
 
     Route::put('kredensial-awal', [KredensialAwalController::class, 'update'])
         ->middleware('throttle:10,1')

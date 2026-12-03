@@ -108,9 +108,12 @@
                         @endif
 
                         @if(count($ttdBerkas))
-                        <div class="pt-3 mt-3 border-t border-dashed border-gray-200">
-                            <p class="mb-2 text-xs font-bold tracking-wide text-gray-400 uppercase">Dokumen Bertanda Tangan</p>
-                            @foreach($ttdBerkas as $i => $b)
+                        <details class="pt-3 mt-3 border-t border-dashed border-gray-200">
+                            <summary class="mb-2 text-xs font-bold tracking-wide text-gray-500 uppercase cursor-pointer select-none">
+                                Dokumen Bertanda Tangan ({{ count($ttdBerkas) }} versi)
+                            </summary>
+                            <div class="mt-3">
+                                @foreach($ttdBerkas as $i => $b)
                             <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 mb-2 transition border border-green-200 bg-green-50/50 hover:bg-green-50 rounded-xl">
                                 <div class="flex items-center overflow-hidden space-x-3">
                                     <svg class="flex-shrink-0 w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -121,8 +124,9 @@
                                 </div>
                                 <a href="{{ $data->urlBerkas('ttd', $i) }}" target="_blank" class="flex-shrink-0 text-sm font-bold text-green-700 hover:text-green-900 transition">Unduh File</a>
                             </div>
-                            @endforeach
-                        </div>
+                             @endforeach
+                            </div>
+                        </details>
                         @endif
                     </div>
 

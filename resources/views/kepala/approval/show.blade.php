@@ -143,7 +143,8 @@
                                     <svg class="flex-shrink-0 w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                                     <div>
                                         <span class="text-sm font-bold text-gray-800">{{ $b['nama'] }}</span>
-                                        <p class="text-xs text-gray-500">Ditandatangani {{ $b['meta']['nama'] ?? '-' }} ({{ $b['meta']['peran'] ?? '-' }}) &middot; {{ !empty($b['meta']['waktu']) ? \Carbon\Carbon::parse($b['meta']['waktu'])->format('d/m/Y H:i') : '-' }}</p>
+                                        <p class="mb-2 text-xs font-bold tracking-wide text-gray-400 uppercase">Dokumen Bertanda Tangan Terakhir</p>
+                                        @foreach(array_slice($ttdBerkas, -1, 1, true) as $i => $b)
                                     </div>
                                 </div>
                                 <a href="{{ $data->urlBerkas('ttd', $i) }}" target="_blank" class="flex-shrink-0 text-sm font-bold text-green-700 hover:text-green-900 transition">Unduh File</a>

@@ -64,6 +64,15 @@ public function ubahJabatan(Request $request, $id)
                 'Jabatan ini masih dipegang ' . $lama->pluck('name')->join(', ') .
                 '. Centang "Gantikan pejabat sebelumnya" untuk serah terima.']);
         }
+        $tu = (bool) $pegawai->bagianBidang?->is_tu;
+        $salahUnit = match ($jabatan) {
+            'Kepala Seksi', 'Kepala Bidang'   => $tu ? 'hanya untuk unit non-Tata Usaha' : null,
+            'Kepala Sub-Bagian', 'Kepala TU'  => ! $tu ? 'hanya untuk unit Tata Usaha' : null,
+            default                           => null,
+        };
+        if ($salahUnit) {
+            return back()->withErrors(['jabatan' => "{$jabatan} {$salahUnit}. Unit pegawai ini: " . ($pegawai->bagianBidang->nama ?? '-') . '.']);
+        }       
     }
 
     DB::transaction(function () use ($pegawai, $jabatan, $lama) {

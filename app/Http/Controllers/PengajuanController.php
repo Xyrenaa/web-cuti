@@ -354,6 +354,12 @@ public function unduhBerkas(Request $request, $pengajuan, string $jenis, $index 
         || $this->mejaSayaDetail($data, $user) !== null;
 
     abort_unless($boleh, 403, 'Anda tidak berhak mengakses berkas ini.');
+        if ($jenis === 'ttd'
+        && ! $user->hasAnyRole(['Admin Kepegawaian', 'Superadmin'])
+        && (int) $data->user_id !== (int) $user->id) {
+        $jumlah = count($data->daftarBerkas('ttd'));
+        abort_if((int) $index !== $jumlah - 1, 403, 'Anda hanya dapat mengakses versi terakhir dokumen bertanda tangan.');
+    }
 
     $berkas = $data->daftarBerkas($jenis)[(int) $index] ?? null;
     abort_if(! $berkas, 404, 'Berkas tidak ditemukan.');
@@ -1405,11 +1411,7 @@ public function kirimRevisi(Request $request, $id)
     public function informasi()
 {
             $user = auth()->user();
-
-    // Catatan: Jika di tabel users belum ada kolom ini, kamu bisa menggunakan angka statis dulu
-    // atau nanti kita buatkan file migrasinya.
-    $jatahTahunIni  = 12; // jatah dasar tahun berjalan
-    $jatahTahunLalu = max(0, $totalJatah - $jatahTahunIni);
+  
         $terpakai = \App\Models\PengajuanCuti::where('user_id', $user->id)
             ->where('approval_step', 8)
             ->whereYear('tanggal_mulai', now()->year)
